@@ -113,6 +113,6 @@ A versão oficial em `main` incorpora a integração iniciada na branch `v2/artw
 
 Esta é uma primeira etapa artística, não a conclusão visual da V2: as formas evoluídas, inimigos e chefes ainda precisam de spritesheets dedicados; efeitos e cenários também aguardam arte final. Consulte `V2_ART_INTEGRATION.md` para o mapa dos frames e a lista de próximos assets.
 
-## Missões, história e guildas
+## Missões, história e guildas — expansão V2 Alpha
 
 O catálogo e as regras estão em `src/missions.ts`; integração de eventos, telas e recompensas está em `src/main.ts`; persistência/migração do progresso fica em `src/save.ts`. Consulte `GAME_SYSTEMS_AND_LORE.md` para arquitetura, capítulos narrativos, ciclos de renovação e regras de guilda.
