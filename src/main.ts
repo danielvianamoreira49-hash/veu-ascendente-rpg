@@ -132,7 +132,7 @@ class VeilScene extends Phaser.Scene {
   constructor() { super('veil-arena'); }
 
   preload() {
-    // Sprite do herói: spritesheet 4x4, cada célula mede 48x48 pixels.
+    // Sprite do herói: spritesheet 4x4, cada célula mede 32x32 pixels.
     this.load.spritesheet('hero-base', '/assets/sprites/player/hero-base.png', {
       frameWidth: 32,
       frameHeight: 32,

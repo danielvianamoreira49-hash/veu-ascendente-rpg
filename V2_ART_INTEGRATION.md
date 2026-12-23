@@ -59,7 +59,7 @@ As artes promocionais criadas anteriormente servem como referências de paleta, 
 - [x] Dash aciona a sequência dedicada.
 - [x] Arma desenhada acima do personagem.
 - [x] Fallback da V1 preservado.
-- [ ] Build CI da branch V2 concluído.
+- [x] Build CI da branch V2 concluído (GitHub Actions run `51413771349`).
 - [ ] Teste visual em aparelho Android físico.
 
 Esta integração é um **marco alpha da V2**, não uma declaração de conclusão do pacote artístico.

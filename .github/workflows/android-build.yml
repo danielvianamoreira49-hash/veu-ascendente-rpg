@@ -87,14 +87,12 @@ jobs:
           APK_NAME="Veu-Ascendente-${VERSION}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/${APK_NAME}"
           test -s "$GITHUB_WORKSPACE/${APK_NAME}"
-          SAFE_REF="${GITHUB_REF_NAME//\//-}"
           echo "name=${APK_NAME}" >> "$GITHUB_OUTPUT"
-          echo "safe_ref=${SAFE_REF}" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: veu-ascendente-android-${{ steps.apk.outputs.safe_ref }}
+          name: veu-ascendente-android-${{ github.ref_name }}
           path: Veu-Ascendente-*.apk
           if-no-files-found: error
           retention-days: 30
