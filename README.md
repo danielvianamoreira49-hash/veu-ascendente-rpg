@@ -30,17 +30,22 @@ O APK de debug destina-se a testes e instalação manual. Não é uma versão as
 - Oito slots de equipamento.
 - Tiers C, B, A e S e aprimoramento de itens.
 - Armas especiais e relíquias associadas a chefes e raids.
-- Recrutamento com moedas conquistadas jogando, chances exibidas e garantia; sem compras com dinheiro real.
-- Companheiros com bônus passivos.
+- Coleção de companheiros do Éter, raridades, especialidades e bônus passivos.
+- Quadro de expedições com missões diárias, semanais, de guilda e de cada mundo.
+- Quatro capítulos narrativos com objetivos encadeados e recompensas próprias.
 
-### Sistemas sociais offline
+### Sistemas sociais e progressão de guilda offline
 - Amizades NPC locais: +5% XP por amizade, limitado a dez (+50%).
-- Guildas locais com integrantes NPC, contribuição e progressão.
-- Raids individuais offline.
-- NPCs são simulados. Não há jogadores reais, chat, multiplayer online ou sincronização entre dispositivos nesta versão.
+- Guildas com salão evolutivo (níveis 1–5), prestígio, contribuição diária limitada e três pesquisas permanentes.
+- Pesquisas da guilda: Biblioteca Astral (XP), Muralha dos Guardiões (vida/defesa) e Oficina do Éter (ataque).
+- Quadro de missões semanais de guilda, com tarefas de combate e contribuição.
+- Raids individuais offline, com progresso de missão.
+- NPCs são simulados e identificados. Não há jogadores reais, chat, multiplayer online ou sincronização entre dispositivos nesta versão.
 
 ### Persistência e mobile
-- Salvamento automático local, migração de saves e importação/exportação de progresso.
+- Salvamento automático local, migração de saves v4 para v5 e importação/exportação de progresso.
+- Missões diárias renovadas à meia-noite local; semanais e de guilda renovadas na segunda-feira.
+- Missões de mundo e capítulos da história são permanentes e ficam salvos até o resgate.
 - Interface responsiva, opções de som e efeitos.
 - Assets visuais desenhados proceduralmente em Phaser Graphics. A direção é pixel-inspired; ainda não é um conjunto de spritesheets artesanais quadro a quadro.
 
@@ -107,3 +112,7 @@ Consulte `ASSET_LICENSES.md`.
 A versão oficial em `main` incorpora a integração iniciada na branch `v2/artwork-integration`, incluindo o primeiro spritesheet original do protagonista em `public/assets/sprites/player/hero-base.png`. O sheet usa grade 4×4, com frames de 32×32 pixels, carregado pelo Phaser; o movimento alterna entre animações frontal, lateral, impulso e costas. A arma equipada é desenhada numa camada visual acima do personagem. O desenho procedural da V1 continua como fallback.
 
 Esta é uma primeira etapa artística, não a conclusão visual da V2: as formas evoluídas, inimigos e chefes ainda precisam de spritesheets dedicados; efeitos e cenários também aguardam arte final. Consulte `V2_ART_INTEGRATION.md` para o mapa dos frames e a lista de próximos assets.
+
+## Missões, história e guildas — expansão V2 Alpha
+
+O catálogo e as regras estão em `src/missions.ts`; integração de eventos, telas e recompensas está em `src/main.ts`; persistência/migração do progresso fica em `src/save.ts`. Consulte `GAME_SYSTEMS_AND_LORE.md` para arquitetura, capítulos narrativos, ciclos de renovação e regras de guilda.

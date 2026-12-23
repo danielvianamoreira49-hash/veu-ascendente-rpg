@@ -5,6 +5,12 @@ import {
   xpRequired, type BossDefinition, type Item, type Skill, type Slot, type Tier,
 } from './data';
 import { loadSave, saveGame, createFreshSave, exportSave, importSave, type SaveData } from './save';
+import {
+  DAILY_MISSIONS, WEEKLY_MISSIONS, GUILD_MISSIONS, WORLD_MISSIONS,
+  STORY_CHAPTERS, MISSION_BY_ID, chapterIsComplete, chapterIsUnlocked,
+  missionProgress, recordMissionProgress, refreshMissionPeriods,
+  type MissionCategory, type MissionDefinition, type MissionMetric,
+} from './missions';
 import './style.css';
 
 const S = loadSave();
@@ -16,7 +22,7 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string): T => {
 const byId = (id: string) => ITEMS.find((item) => item.id === id);
 const currentForm = () => [...FORMS].reverse().find((form) => S.level >= form.level) ?? FORMS[0];
 const xpNeed = () => xpRequired(S.level);
-const xpBonus = () => Math.min(0.5, S.friends.length * 0.05);
+const xpBonus = () => Math.min(0.6, S.friends.length * 0.05 + (S.guild.id ? S.guild.research.wisdom * 0.015 : 0));
 const companionAura = () => Math.min(0.2, COMPANIONS.filter((companion) => (S.companions[companion.id] ?? 0) > 0).reduce((sum, companion) => sum + ({ C: 0.01, B: 0.015, A: 0.02, S: 0.03 }[companion.tier]), 0));
 const tierOrder: Record<Tier, number> = { C: 0, B: 1, A: 2, S: 3 };
 const tierClass = (tier: Tier) => `tier-${tier.toLowerCase()}`;
@@ -33,11 +39,13 @@ function totalStats() {
   const baseHp = 110 + S.level * 11;
   const scaled = (item: Item, value: number | undefined) => (value ?? 0) * (1 + (S.itemLevels[item.id] ?? 0) * 0.06);
   const companionBonus = companionAura();
+  const guildAttack = S.guild.id ? 1 + S.guild.research.arsenal * 0.015 : 1;
+  const guildGuard = S.guild.id ? 1 + S.guild.research.bulwark * 0.02 : 1;
   const baseCrit = 3 + items.reduce((sum, item) => sum + scaled(item, item.crit), 0);
   return {
-    atk: (baseAtk + items.reduce((sum, item) => sum + scaled(item, item.atk), 0)) * (1 + companionBonus),
-    def: (baseDef + items.reduce((sum, item) => sum + scaled(item, item.def), 0)) * (1 + companionBonus),
-    hp: (baseHp + items.reduce((sum, item) => sum + scaled(item, item.hp), 0)) * (1 + companionBonus),
+    atk: (baseAtk + items.reduce((sum, item) => sum + scaled(item, item.atk), 0)) * (1 + companionBonus) * guildAttack,
+    def: (baseDef + items.reduce((sum, item) => sum + scaled(item, item.def), 0)) * (1 + companionBonus) * guildGuard,
+    hp: (baseHp + items.reduce((sum, item) => sum + scaled(item, item.hp), 0)) * (1 + companionBonus) * guildGuard,
     crit: baseCrit * (1 + companionBonus),
   };
 }
@@ -56,6 +64,7 @@ function addCoins(amount: number) {
 function gainXP(base: number, onLevel?: (level: number, formName?: string) => void) {
   if (S.level >= MAX_LEVEL) return 0;
   const gained = Math.floor(base * (1 + xpBonus()));
+  recordQuestEvent('xp', gained);
   S.xp += gained;
   while (S.level < MAX_LEVEL && S.xp >= xpNeed()) {
     S.xp -= xpNeed();
@@ -75,12 +84,35 @@ function addHistory(message: string) {
   S.history = S.history.slice(0, 20);
 }
 
+function recordQuestEvent(metric: MissionMetric, amount = 1, worldIndex = S.selectedWorld, bossId?: string) {
+  S.missions = recordMissionProgress(S.missions, metric, amount, worldIndex, bossId, Boolean(S.guild.id), S.level);
+}
+
+function localDayKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function syncGuildDailyLimit() {
+  const today = localDayKey();
+  if (S.guild.donationDay !== today) {
+    S.guild.donationDay = today;
+    S.guild.donationsToday = 0;
+  }
+}
+
+function guildLevel() {
+  const definition = GUILD_LIST.find((entry) => entry.id === S.guild.id);
+  return definition ? definition.level + Math.floor(S.guild.guildXp / 500) : 0;
+}
+
 let activeMenu = 'none';
 let activeScene: VeilScene | null = null;
 let activeFilter: 'all' | Slot = 'all';
 let pendingRaid: SaveData['pendingRaid'] = S.pendingRaid;
 let pendingRecruit: { name: string; tier: Tier; color: number; bonus: string } | null = null;
 let currentSkillSelection = 0;
+let activeMissionTab: MissionCategory = 'daily';
 let soundContext: AudioContext | null = null;
 function playTone(frequency: number, duration = 0.09) {
   if (!S.settings.sound) return;
@@ -391,6 +423,7 @@ class VeilScene extends Phaser.Scene {
     }
     if (skill.effect === 'nova' && skill.id === 'gravity') this.foes.forEach((foe) => { foe.x -= (foe.x - this.px) * 0.08; foe.y -= (foe.y - this.py) * 0.08; });
     this.message(`${skill.name} • R${rank}`);
+    recordQuestEvent('skills', 1);
     playTone(skill.path === 'flame' ? 330 : skill.path === 'storm' ? 520 : 410, 0.14);
     persist();
   }
@@ -412,6 +445,7 @@ class VeilScene extends Phaser.Scene {
     if (!this.foes.includes(foe)) return;
     this.foes = this.foes.filter((item) => item !== foe);
     S.kills += 1;
+    recordQuestEvent('kills', 1, S.selectedWorld);
     const xp = foe.boss ? 700 + S.wave * 18 : foe.elite ? 95 + S.wave * 4 : 19 + S.wave * 2;
     const gained = gainXP(xp, (level, formName) => {
       this.hp = this.stats().hp;
@@ -419,6 +453,7 @@ class VeilScene extends Phaser.Scene {
       if (formName) this.triggerEvolution(formName);
     });
     const bossForReward = foe.boss ? (this.raidMode ? BOSSES.find((entry) => entry.id === this.raidBossId) : this.getBossForWave()) : undefined;
+    if (foe.boss) recordQuestEvent('bosses', 1, S.selectedWorld, bossForReward?.id);
     addCoins(foe.boss ? (bossForReward?.rewardCoins ?? 260) + Math.floor(S.wave * 5) : foe.elite ? 55 : 8 + Math.floor(S.wave * 0.7));
     if (foe.boss) {
       this.bossReward(foe);
@@ -469,6 +504,7 @@ class VeilScene extends Phaser.Scene {
     if (this.raidMode) {
       const candidates = [armor, 'anel-eternidade', 'amuleto-vazio'].filter((id, index, array) => array.indexOf(id) === index);
       
+      recordQuestEvent('raids', 1, S.selectedWorld, boss.id);
       pendingRaid = { bossId: boss.id, options: candidates, relicId: boss.relicId };
       S.pendingRaid = pendingRaid;
       S.raidClears[boss.id] = (S.raidClears[boss.id] ?? 0) + 1;
@@ -638,6 +674,7 @@ class VeilScene extends Phaser.Scene {
         this.raidMode = false;
       } else {
         S.wave += 1;
+        recordQuestEvent('waves', S.wave, S.selectedWorld);
         if (S.wave % 10 === 1) {
           addCoins(90 + S.wave * 4);
           gainXP(160 + S.wave * 8, (level, name) => this.message(name ? `NOVA FORMA • ${name}` : `NÍVEL ${level}`));
@@ -1075,11 +1112,59 @@ function renderFriends() {
   showMenu('Amizades', 'Rede social local e bônus de experiência', content);
 }
 
+function guildResearchCard(id: 'wisdom' | 'bulwark' | 'arsenal', title: string, description: string, icon: string) {
+  const rank = S.guild.research[id];
+  const cost = 100 + rank * 90;
+  const labels = { wisdom: 'XP +1,5% por nível', bulwark: 'Vida e defesa +2% por nível', arsenal: 'Ataque +1,5% por nível' };
+  return `<div class="research-row"><span class="research-icon">${icon}</span><div class="item-info"><b>${title}</b><small>${description}</small><small>${labels[id]}</small><div class="research-pips">${Array.from({ length: 5 }, (_, i) => `<i class="${i < rank ? 'filled' : ''}"></i>`).join('')}</div></div><div class="item-actions"><b>R${rank}/5</b><button class="mini-button" data-action="guild-research" data-id="${id}" ${rank >= 5 || S.guild.contribution < cost ? 'disabled' : ''}>Melhorar · ${cost}</button></div></div>`;
+}
+
 function renderGuilds() {
+  syncGuildDailyLimit();
   const guild = GUILD_LIST.find((entry) => entry.id === S.guild.id);
-  const guildCards = GUILD_LIST.map((entry) => `<div class="guild-row"><div class="guild-emblem">✥</div><div class="item-info"><b>${entry.name}</b><small>Guilda Nv. ${entry.level} · ${entry.members} membros simulados</small><small>${entry.motto}</small></div>${guild?.id === entry.id ? '<span class="tier tier-a">Sua guilda</span>' : `<button class="mini-button" data-action="guild-join" data-id="${entry.id}" ${guild ? 'disabled' : ''}>Entrar</button>`}</div>`).join('');
-  const status = guild ? `<div class="guild-banner"><div class="guild-emblem large">✥</div><div><span>SUA GUILDA</span><h2>${guild.name}</h2><p>${guild.motto}</p></div><div class="guild-level"><b>NV ${guild.level + Math.floor(S.guild.guildXp / 250)}</b><small>${S.guild.guildXp % 250}/250 XP</small></div></div><div class="stats-strip"><span><b>${formatNumber(S.guild.contribution)}</b><small>Contribuição</small></span><span><b>${S.guild.guildXp}</b><small>XP do jogador</small></span><span><b>${guild.members}</b><small>Integrantes simulados</small></span></div><button class="primary-button" data-action="guild-contribute">Contribuir · 150 moedas</button><button class="mini-button ghost" data-action="guild-leave">Sair da guilda</button>` : '<div class="empty-state">Você ainda não faz parte de uma guilda. Escolha uma ordem para iniciar sua jornada coletiva.</div>';
-  showMenu('Guildas', 'Comunidades locais, progressão e contribuição', `${card('Minha guilda', 'Seu progresso coletivo.', status)}${card('Encontrar guildas', 'Todas as guildas abaixo usam NPCs locais na V1 offline.', guildCards)}<div class="notice"><b>Simulação local</b><span>Os demais membros e atividades coletivas são NPCs. A V1 não possui multiplayer ou chat online.</span></div>`);
+  const guildCards = GUILD_LIST.map((entry) => `<div class="guild-row"><div class="guild-emblem">✥</div><div class="item-info"><b>${entry.name}</b><small>Guilda Nv. ${entry.level} · ${entry.members} membros NPC</small><small>${entry.motto}</small></div>${guild?.id === entry.id ? '<span class="tier tier-a">Sua guilda</span>' : `<button class="mini-button" data-action="guild-join" data-id="${entry.id}" ${guild ? 'disabled' : ''}>Entrar</button>`}</div>`).join('');
+  const status = guild ? `<div class="guild-banner"><div class="guild-emblem large">✥</div><div><span>ORDEM DE EXPLORAÇÃO</span><h2>${guild.name}</h2><p>${guild.motto}</p></div><div class="guild-level"><b>NV ${guildLevel()}</b><small>${S.guild.guildXp % 500}/500 XP</small></div></div><div class="stats-strip"><span><b>${formatNumber(S.guild.contribution)}</b><small>Prestígio</small></span><span><b>${S.guild.guildXp}</b><small>XP da ordem</small></span><span><b>${guild.members}</b><small>Membros NPC</small></span><span><b>${S.guild.hallLevel}/5</b><small>Salão</small></span></div><div class="guild-actions"><button class="primary-button" data-action="guild-contribute" ${S.guild.donationsToday >= 3 ? 'disabled' : ''}>Doar 150 moedas · ${S.guild.donationsToday}/3 hoje</button><button class="mini-button" data-action="menu" data-id="missions" data-tab="guild">Quadro de missões</button><button class="mini-button ghost" data-action="guild-hall">Aprimorar salão · ${150 * S.guild.hallLevel} prestígio</button></div>${card('Pesquisa da guilda', 'Invista prestígio em benefícios permanentes para sua conta.', guildResearchCard('wisdom', 'Biblioteca Astral', 'Estudiosos decifram os registros do Éter.', '✧') + guildResearchCard('bulwark', 'Muralha dos Guardiões', 'As defesas do salão fortalecem sua resistência.', '⬡') + guildResearchCard('arsenal', 'Oficina do Éter', 'Artesãos aprimoram seus atributos.', '⚒'))}${card('Conselho da ordem', 'Companheiros locais que representam os membros da guilda.', `<div class="roster-list">${FRIEND_SUGGESTIONS.slice(0, 4).map((member) => `<div class="roster-chip"><span class="avatar-dot" style="--avatar:#${member.color.toString(16).padStart(6, '0')}"></span><span><b>${member.name} <span class="npc-tag">NPC</span></b><small>${member.title}</small></span><strong>Ativo</strong></div>`).join('')}</div>`)}<button class="mini-button ghost" data-action="guild-leave">Sair da guilda</button>` : '<div class="empty-state">Você ainda não faz parte de uma guilda. Escolha uma ordem para abrir seu salão e acessar pesquisas, missões coletivas e projetos de contribuição.</div>';
+  showMenu('Guildas e ordens', 'Salão, pesquisas, contribuições e objetivos compartilhados', `${card('Meu salão', 'Sua progressão coletiva no modo offline.', status)}${card('Encontrar uma ordem', 'Os membros exibidos são NPCs locais; nenhum jogador real está conectado.', guildCards)}<div class="notice"><b>Modo offline transparente</b><span>Guildas, conselho e projetos são simulados neste lançamento. O sistema está preparado para receber multiplayer real no futuro, mas não finge conexões online.</span></div>`);
+}
+
+function upgradeGuildResearch(id: string) {
+  if (!S.guild.id || !['wisdom', 'bulwark', 'arsenal'].includes(id)) return;
+  const key = id as 'wisdom' | 'bulwark' | 'arsenal';
+  const rank = S.guild.research[key];
+  const cost = 100 + rank * 90;
+  if (rank >= 5 || S.guild.contribution < cost) return;
+  S.guild.contribution -= cost;
+  S.guild.research[key] += 1;
+  S.guild.guildXp += 55;
+  addHistory(`Pesquisa da guilda aprimorada: ${key} R${rank + 1}.`);
+  persist();
+  renderGuilds();
+}
+
+function upgradeGuildHall() {
+  if (!S.guild.id) return;
+  const cost = 150 * S.guild.hallLevel;
+  if (S.guild.hallLevel >= 5 || S.guild.contribution < cost) return;
+  S.guild.contribution -= cost;
+  S.guild.hallLevel += 1;
+  S.guild.guildXp += 120;
+  addHistory(`Salão da guilda elevado para o nível ${S.guild.hallLevel}.`);
+  persist();
+  renderGuilds();
+}
+
+function donateToGuild() {
+  if (!S.guild.id) return;
+  syncGuildDailyLimit();
+  if (S.guild.donationsToday >= 3 || S.coins < 150) { renderGuilds(); return; }
+  addCoins(-150);
+  S.guild.donationsToday += 1;
+  S.guild.contribution += 100;
+  S.guild.guildXp += 45;
+  recordQuestEvent('donations', 1);
+  addHistory('Doou 150 moedas ao salão da guilda e recebeu 100 de prestígio.');
+  persist();
+  renderGuilds();
 }
 
 function renderRaids() {
@@ -1111,6 +1196,99 @@ function renderJournal() {
   showMenu('Crônicas', 'Registro da jornada através do Véu', `${card('Histórico de descobertas', 'Recompensas e eventos recentes.', history)}${card('Conquistas da jornada', 'Metas registradas localmente.', `<div class="stats-strip"><span><b>${S.kills}</b><small>Criaturas derrotadas</small></span><span><b>${S.raidClears && Object.values(S.raidClears).reduce((a, b) => a + b, 0) || 0}</b><small>Raids concluídas</small></span><span><b>${S.relics.length}</b><small>Relíquias</small></span><span><b>${S.wave}</b><small>Onda atual</small></span></div>`)}`);
 }
 
+function renderMissionItem(mission: MissionDefinition) {
+  const progress = missionProgress(S.missions, mission);
+  const complete = progress >= mission.target;
+  const claimed = S.missions.claimed.includes(mission.id);
+  const percent = Math.min(100, progress / mission.target * 100);
+  const reward = `${formatNumber(mission.rewardCoins)} moedas · ${formatNumber(mission.rewardXp)} XP`;
+  const button = claimed ? '<span class="mission-state claimed">Resgatada</span>' : complete ? `<button class="mini-button claim-button" data-action="mission-claim" data-id="${mission.id}">Resgatar</button>` : `<span class="mission-state">${progress}/${mission.target}</span>`;
+  return `<article class="mission-card ${complete ? 'is-complete' : ''}"><div class="mission-card-top"><div><span class="mission-kicker">${mission.category === 'guild' ? 'ORDEM' : mission.category === 'world' ? 'EXPLORAÇÃO' : mission.category === 'story' ? 'CRÔNICA' : mission.category === 'weekly' ? 'SEMANAL' : 'DIÁRIA'}</span><h3>${mission.title}</h3></div>${button}</div><p>${mission.description}</p><div class="mission-progress"><i style="width:${percent}%"></i></div><div class="mission-footer"><span>${progress}/${mission.target}</span><span>✦ ${reward}</span></div></article>`;
+}
+
+function renderStoryChapters() {
+  return STORY_CHAPTERS.map((chapter, index) => {
+    const unlocked = chapterIsUnlocked(S.missions, index, S.level);
+    const completed = chapterIsComplete(S.missions, chapter);
+    const claimed = S.missions.chaptersClaimed.includes(chapter.id);
+    const chapterMissions = chapter.missionIds.map((id) => MISSION_BY_ID.get(id)).filter((mission): mission is MissionDefinition => !!mission);
+    const objectiveMarkup = chapterMissions.map(renderMissionItem).join('');
+    const allProgress = chapterMissions.reduce((sum, mission) => sum + missionProgress(S.missions, mission), 0);
+    const allTargets = chapterMissions.reduce((sum, mission) => sum + mission.target, 0);
+    const close = claimed ? `<div class="chapter-resolution"><b>Crônica registrada</b><p>${chapter.closing}</p></div>` : completed ? `<div class="chapter-reward"><p>${chapter.closing}</p><button class="primary-button" data-action="story-claim" data-id="${chapter.id}">Concluir capítulo · ${formatNumber(chapter.rewardCoins)} moedas + ${formatNumber(chapter.rewardXp)} XP</button></div>` : '';
+    return `<section class="story-chapter ${unlocked ? '' : 'locked'}"><header class="story-chapter-head"><div><span>${chapter.subtitle}</span><h3>${chapter.title}</h3></div><b>${claimed ? 'CONCLUÍDO' : unlocked ? `${allProgress}/${allTargets}` : 'BLOQUEADO'}</b></header>${unlocked ? `<p class="story-narrative">${chapter.narrative}</p><div class="story-objectives">${objectiveMarkup}</div>${close}` : '<p class="muted-copy">Conclua e registre o capítulo anterior para revelar esta parte da crônica.</p>'}</section>`;
+  }).join('');
+}
+
+function renderMissions(tab: MissionCategory = activeMissionTab) {
+  activeMissionTab = tab;
+  refreshMissionPeriods(S.missions);
+  const tabs: { id: MissionCategory; name: string; icon: string }[] = [
+    { id: 'daily', name: 'Diárias', icon: '☀' }, { id: 'weekly', name: 'Semanais', icon: '◷' },
+    { id: 'guild', name: 'Guilda', icon: '✥' }, { id: 'world', name: 'Mundo', icon: '◈' }, { id: 'story', name: 'História', icon: '▤' },
+  ];
+  const tabMarkup = tabs.map((entry) => `<button class="mission-tab ${tab === entry.id ? 'selected' : ''}" data-action="mission-tab" data-id="${entry.id}"><span>${entry.icon}</span>${entry.name}</button>`).join('');
+  let content = '';
+  if (tab === 'daily') content = `<div class="mission-section-head"><div><span>ROTINA DE EXPLORAÇÃO</span><h2>Ordens de hoje</h2></div><small>Renova à meia-noite local.</small></div>${DAILY_MISSIONS.map(renderMissionItem).join('')}`;
+  else if (tab === 'weekly') content = `<div class="mission-section-head"><div><span>DESAFIOS DE LONGO PRAZO</span><h2>Provas da semana</h2></div><small>Renova toda segunda-feira.</small></div>${WEEKLY_MISSIONS.map(renderMissionItem).join('')}`;
+  else if (tab === 'guild') content = S.guild.id ? `<div class="mission-section-head"><div><span>OBJETIVOS COLETIVOS</span><h2>Ordens da guilda</h2></div><small>Recompensas pessoais e prestígio.</small></div>${GUILD_MISSIONS.map(renderMissionItem).join('')}` : '<div class="empty-state">Entre em uma guilda para receber ordens coletivas. Os personagens exibidos são NPCs locais.</div><button class="primary-button" data-action="menu" data-id="guild">Encontrar uma guilda</button>';
+  else if (tab === 'world') {
+    const world = WORLDS[S.selectedWorld] ?? WORLDS[0];
+    content = `<div class="mission-section-head"><div><span>REGIÃO ATUAL</span><h2>${world.name}</h2></div><small>Objetivos permanentes desta região.</small></div><div class="world-switch-row">${WORLDS.map((entry, index) => `<button class="world-switch ${S.selectedWorld === index ? 'selected' : ''}" data-action="world" data-index="${index}">${entry.name}</button>`).join('')}</div>${WORLD_MISSIONS.filter((mission) => mission.worldIndex === S.selectedWorld).map(renderMissionItem).join('')}`;
+  } else content = `<div class="lore-banner"><span>CRÔNICAS DO ÉTER</span><h2>O destino está se partindo.</h2><p>Quatro regiões, quatro selos e uma verdade esquecida. Cada capítulo revela uma parte da origem do Véu.</p></div>${renderStoryChapters()}`;
+  const intro = `<div class="mission-overview"><div><span>PROGRESSO DA JORNADA</span><b>${S.missions.chaptersClaimed.length}/4 capítulos</b></div><div class="overview-track"><i style="width:${S.missions.chaptersClaimed.length * 25}%"></i></div><small>Conclua objetivos e resgate as recompensas para avançar na história.</small></div>`;
+  showMenu('Quadro de expedições', 'Ordens diárias, semanais, coletivas e crônicas do mundo', `${intro}<nav class="mission-tabs">${tabMarkup}</nav><div class="mission-tab-content">${content}</div>`);
+}
+
+function claimMission(id: string) {
+  refreshMissionPeriods(S.missions);
+  const mission = MISSION_BY_ID.get(id);
+  if (!mission || S.missions.claimed.includes(id) || missionProgress(S.missions, mission) < mission.target) return;
+  if (mission.category === 'guild' && !S.guild.id) return;
+  S.missions.claimed.push(id);
+  addCoins(mission.rewardCoins);
+  gainXP(mission.rewardXp);
+  if (mission.rewardGuildXp && S.guild.id) S.guild.guildXp += mission.rewardGuildXp;
+  addHistory(`Missão concluída: ${mission.title}.`);
+  persist();
+  renderMissions(activeMissionTab);
+}
+
+function claimStoryChapter(id: string) {
+  const index = STORY_CHAPTERS.findIndex((chapter) => chapter.id === id);
+  const chapter = STORY_CHAPTERS[index];
+  if (!chapter || !chapterIsUnlocked(S.missions, index, S.level) || !chapterIsComplete(S.missions, chapter) || S.missions.chaptersClaimed.includes(id)) return;
+  S.missions.chaptersClaimed.push(id);
+  addCoins(chapter.rewardCoins);
+  gainXP(chapter.rewardXp);
+  addHistory(`Capítulo concluído: ${chapter.title}.`);
+  persist();
+  renderMissions('story');
+}
+
+function renderCompanions() {
+  const owned = COMPANIONS.filter((entry) => (S.companions[entry.id] ?? 0) > 0);
+  const list = COMPANIONS.map((entry) => {
+    const count = S.companions[entry.id] ?? 0;
+    return `<div class="friend-row"><span class="avatar-dot" style="--avatar:#${entry.color.toString(16).padStart(6, '0')}"></span><div class="item-info"><div class="item-title"><b>${entry.name}</b><span class="tier ${tierClass(entry.tier)}">${entry.tier}</span></div><small>${entry.description}</small><small>Especialidade: ${entry.bonus}</small></div><strong>${count > 0 ? `×${count}` : 'Não encontrado'}</strong></div>`;
+  }).join('');
+  const content = `<div class="social-bonus"><strong>${owned.length}/${COMPANIONS.length}</strong><span>Companheiros descobertos</span><small>Bônus passivo atual de atributos: +${Math.round(companionAura() * 100)}%</small></div>${card('Arquivo de companheiros', 'Conheça os aliados que podem ser encontrados ao longo da jornada.', list)}<div class="notice"><b>Coleção e progressão</b><span>Companheiros únicos concedem bônus passivos. Duplicatas aumentam a quantidade registrada, sem acumular o bônus do mesmo aliado.</span></div>`;
+  showMenu('Companheiros do Éter', 'Coleção, raridades e especialidades', content);
+}
+
+function renderMore() {
+  const links = [
+    { id: 'inv', icon: '⚒', name: 'Inventário', copy: 'Coleção e equipamentos' },
+    { id: 'skill', icon: 'ϟ', name: 'Habilidades', copy: 'Trilhas Chama, Tempestade e Astral' },
+    { id: 'companions', icon: '✧', name: 'Companheiros', copy: 'Coleção, raridades e especialidades' },
+    { id: 'friends', icon: '♧', name: 'Companheiros', copy: 'Personagens NPC e bônus de XP' },
+    { id: 'raid', icon: '◆', name: 'Raids solo', copy: 'Chefes e desafios individuais' },
+    { id: 'journal', icon: '▤', name: 'Crônicas', copy: 'Histórico e conquistas' },
+    { id: 'settings', icon: '⚙', name: 'Ajustes', copy: 'Preferências e salvamento' },
+  ];
+  showMenu('Mais sistemas', 'Acesse os demais recursos da jornada', `<div class="portal-grid">${links.map((entry) => `<button class="portal-link" data-action="menu" data-id="${entry.id}"><span>${entry.icon}</span><b>${entry.name}</b><small>${entry.copy}</small><strong>Abrir →</strong></button>`).join('')}</div>`);
+}
+
 function renderWorlds() {
   const options = WORLDS.map((world, index) => `<button class="world-card ${S.selectedWorld === index ? 'active' : ''}" data-action="world" data-index="${index}" style="--world:#${world.accent.toString(16).padStart(6, '0')}"><span>0${index + 1}</span><b>${world.name}</b><small>${world.subtitle}</small><strong>${S.selectedWorld === index ? 'Selecionado' : 'Explorar'}</strong></button>`).join('');
   showMenu('Mundos', 'Escolha a atmosfera da próxima arena', `<div class="world-grid">${options}</div><p class="muted-copy">A troca de mundo altera a paleta, a ambientação e a aparência dos encontros. A progressão de ondas continua.</p>`);
@@ -1122,7 +1300,10 @@ function openMenu(view: string) {
   else if (view === 'skill') renderSkills();
   else if (view === 'gacha') renderRecruitment();
   else if (view === 'friends') renderFriends();
+  else if (view === 'companions') renderCompanions();
   else if (view === 'guild') renderGuilds();
+  else if (view === 'missions') renderMissions(activeMissionTab);
+  else if (view === 'more') renderMore();
   else if (view === 'raid') renderRaids();
   else if (view === 'raid-result') renderRaidResult();
   else if (view === 'profile') renderProfile();
@@ -1177,7 +1358,7 @@ document.addEventListener('click', (event) => {
   const target = event.target as HTMLElement;
   const button = target.closest<HTMLButtonElement>('button');
   if (!button || button.disabled) return;
-  const { action, id, kind, filter, index, key } = button.dataset;
+  const { action, id, kind, filter, index, key, tab } = button.dataset;
   if (button.dataset.skillButton !== undefined || button.hasAttribute('data-skill-button')) {
     const skillId = button.dataset.skillId;
     if (skillId) activeScene?.castSkill(skillId);
@@ -1185,7 +1366,7 @@ document.addEventListener('click', (event) => {
   }
   if (!action) return;
   if (action === 'menu-close') closeMenu();
-  else if (action === 'menu') openMenu(id ?? 'profile');
+  else if (action === 'menu') { if (tab) activeMissionTab = tab as MissionCategory; openMenu(id ?? 'profile'); }
   else if (action === 'equip' && id) { equipItem(id); renderInventory(); }
   else if (action === 'upgrade-item' && id) {
     const item = byId(id);
@@ -1210,12 +1391,16 @@ document.addEventListener('click', (event) => {
   else if (action === 'guild-join' && id && !S.guild.id) {
     S.guild.id = id; S.guild.guildXp += 12; addHistory(`Entrou para ${GUILD_LIST.find((guild) => guild.id === id)?.name ?? 'uma guilda'}.`); persist(); renderGuilds();
   }
-  else if (action === 'guild-contribute') {
-    if (!S.guild.id) return;
-    if (S.coins < 150) { renderGuilds(); return; }
-    addCoins(-150); S.guild.guildXp += 65; S.guild.contribution += 100; persist(); renderGuilds();
+  else if (action === 'guild-contribute') { donateToGuild(); }
+  else if (action === 'guild-research' && id) { upgradeGuildResearch(id); }
+  else if (action === 'guild-hall') { upgradeGuildHall(); }
+  else if (action === 'guild-leave') {
+    if (window.confirm('Sair desta guilda? Seu prestígio e suas pesquisas serão preservados.')) { S.guild.id = null; persist(); renderGuilds(); }
   }
-  else if (action === 'guild-leave') { S.guild = { id: null, contribution: 0, guildXp: 0 }; persist(); renderGuilds(); }
+  else if (action === 'mission-tab' && id) { renderMissions(id as MissionCategory); }
+  else if (action === 'mission-claim' && id) { claimMission(id); }
+  else if (action === 'story-claim' && id) { claimStoryChapter(id); }
+  else if (action === 'prologue-start') { closeMenu(); renderMissions('story'); }
   else if (action === 'raid-start' && id) { activeScene?.startRaid(id); }
   else if (action === 'raid-claim' && id) { addItem(id); addHistory(`Recompensa adicional da raid: ${byId(id)?.name ?? id}.`); pendingRaid = null; S.pendingRaid = null; persist(); closeMenu(); }
   else if (action === 'setting' && key) { const setting = key as keyof SaveData['settings']; S.settings[setting] = !S.settings[setting]; persist(); renderSettings(); }
@@ -1256,6 +1441,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('beforeunload', persist);
 
 // Primeira entrada, sem depender de rede ou conta externa.
+refreshMissionPeriods(S.missions);
+recordQuestEvent('waves', S.wave, S.selectedWorld);
 updateMetaHud();
 window.setTimeout(() => {
   const tutorialSeen = localStorage.getItem('veu-tutorial-v1');
@@ -1263,6 +1450,6 @@ window.setTimeout(() => {
     openMenu('raid-result');
   } else if (!tutorialSeen) {
     localStorage.setItem('veu-tutorial-v1', '1');
-    showMenu('Bem-vindo ao Véu', 'Sua jornada começa agora.', `<div class="intro-panel"><div class="intro-symbol">✦</div><h2>O Éter despertou.</h2><p>Derrote criaturas, avance pelas ondas, equipe armas e armaduras, desbloqueie habilidades e enfrente chefes especiais a cada décima onda.</p><div class="tutorial-steps"><span><b>Movimento</b> Arraste o lado esquerdo da arena ou use WASD.</span><span><b>Combate</b> O personagem ataca automaticamente quando um inimigo se aproxima.</span><span><b>Habilidades</b> Use os quatro botões no canto inferior direito.</span><span><b>Progressão</b> Cada nível concede um ponto de habilidade. Transformações ocorrem a cada 60 níveis.</span></div><button class="primary-button" data-action="menu-close">Começar a jornada</button></div>`);
+    showMenu('Prólogo: O Chamado do Véu', 'Crônicas do Éter · Capítulo I', `<div class="intro-panel"><div class="intro-symbol">✦</div><span class="story-kicker">UMA CRÔNICA ORIGINAL</span><h2>Quando as estrelas silenciaram</h2><p>Há muito tempo, quatro selos mantinham o mundo unido. Quando o primeiro se partiu, uma luz atravessou a Floresta das Almas e despertou criaturas que dormiam sob as raízes.</p><p>Você é um viajante marcado por uma centelha do Éter. Lira, exploradora da floresta, acredita que essa centelha é a única capaz de seguir os rastros dos antigos Vigias e descobrir por que o mundo está se desfazendo.</p><div class="tutorial-steps"><span><b>Explore</b> Cada região guarda fragmentos de uma história maior.</span><span><b>Progrida</b> Ondas e missões desbloqueiam novas etapas.</span><span><b>Reúna-se</b> Guildas e NPCs oferecem objetivos coletivos no modo offline.</span><span><b>Ascenda</b> Sua jornada evolui até o nível 300.</span></div><button class="primary-button" data-action="prologue-start">Iniciar Capítulo I · Ver missões</button></div>`);
   }
 }, 450);
