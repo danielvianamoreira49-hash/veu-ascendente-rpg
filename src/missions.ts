@@ -1,3 +1,5 @@
+import { MAX_LEVEL } from './data';
+
 export type MissionCategory = 'daily' | 'weekly' | 'guild' | 'world' | 'story';
 export type MissionMetric = 'kills' | 'xp' | 'skills' | 'bosses' | 'waves' | 'raids' | 'donations';
 export type MissionCycle = 'daily' | 'weekly' | 'permanent';
