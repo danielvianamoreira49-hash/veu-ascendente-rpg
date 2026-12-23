@@ -81,6 +81,8 @@ jobs:
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             VERSION="$GITHUB_REF_NAME"
+          elif [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            VERSION="v2.0.0-alpha.1"
           else
             VERSION="preview-${GITHUB_SHA::7}"
           fi
@@ -109,10 +111,12 @@ jobs:
           TAG="v2.0.0-alpha.1"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${{ steps.apk.outputs.name }}" --clobber
+            gh release edit "$TAG" --prerelease
           else
             gh release create "$TAG" "${{ steps.apk.outputs.name }}" \
               --title "Véu Ascendente V2 — Alpha 1 (Android)" \
-              --notes "Primeiro build público da V2 alpha, gerado pelo GitHub Actions. APK de debug para testes; ainda requer validação em aparelhos Android físicos. A versão V1 permanece preservada em sua release anterior."
+              --notes "Primeiro build público da V2 alpha, gerado pelo GitHub Actions. APK de debug para testes; ainda requer validação em aparelhos Android físicos. A versão V1 permanece preservada em sua release anterior." \
+              --prerelease
           fi
 
       - name: Publish Release for version tags
