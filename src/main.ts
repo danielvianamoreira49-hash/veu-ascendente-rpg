@@ -155,6 +155,7 @@ class VeilScene extends Phaser.Scene {
   private dashUntil = 0;
   private px = 0;
   private py = 0;
+  private lastGameSize = { width: 0, height: 0 };
   private hp = 1;
   private foes: Foe[] = [];
   private effects: Fx[] = [];
@@ -201,6 +202,25 @@ class VeilScene extends Phaser.Scene {
     // A posição precisa existir antes de criar o sprite; caso contrário ele nasce no canto (0, 0).
     this.px = this.scale.width / 2;
     this.py = this.scale.height / 2;
+    this.lastGameSize = { width: this.scale.width, height: this.scale.height };
+    this.scale.on('resize', (gameSize: { width: number; height: number }) => {
+      const oldWidth = Math.max(1, this.lastGameSize.width);
+      const oldHeight = Math.max(1, this.lastGameSize.height);
+      const scaleX = gameSize.width / oldWidth;
+      const scaleY = gameSize.height / oldHeight;
+      this.px = Phaser.Math.Clamp(this.px * scaleX, 22, Math.max(22, gameSize.width - 22));
+      this.py = Phaser.Math.Clamp(this.py * scaleY, 60, Math.max(61, gameSize.height - 22));
+      this.foes.forEach((foe) => {
+        foe.x = Phaser.Math.Clamp(foe.x * scaleX, 18, Math.max(19, gameSize.width - 18));
+        foe.y = Phaser.Math.Clamp(foe.y * scaleY, 60, Math.max(61, gameSize.height - 18));
+        foe.targetX = Phaser.Math.Clamp(foe.targetX * scaleX, 18, Math.max(19, gameSize.width - 18));
+        foe.targetY = Phaser.Math.Clamp(foe.targetY * scaleY, 60, Math.max(61, gameSize.height - 18));
+      });
+      this.playerSprite?.setPosition(this.px, this.py + 3);
+      this.lastGameSize = { width: gameSize.width, height: gameSize.height };
+      this.makeDecor();
+      this.drawArena();
+    });
     this.playerGround = this.add.graphics().setDepth(8);
     this.playerOverlay = this.add.graphics().setDepth(20);
     if (this.textures.exists('hero-base')) {
@@ -1300,7 +1320,7 @@ function cloudSyncKey() {
 }
 
 function queueCloudSave() {
-  if (!cloudSyncActive || !getOnlineUser() || !isOnlineConfigured()) return;
+  if (!cloudSyncActive || !getOnlineUser() || !isOnlineConfigured) return;
   if (cloudSaveTimer !== undefined) window.clearTimeout(cloudSaveTimer);
   cloudSaveTimer = window.setTimeout(async () => {
     try {
@@ -1495,7 +1515,7 @@ async function toggleOnlineRanking() {
 
 function renderAccount() {
   const user = getOnlineUser();
-  if (!isOnlineConfigured()) {
+  if (!isOnlineConfigured) {
     showMenu('Conta global', 'Cadastro e sincronização ficam disponíveis após conectar o backend', `
       <div class="account-hero"><span>✧ IDENTIDADE DO VIAJANTE</span><h2>Uma conta para seus mundos.</h2><p>O jogo permanece offline até a conexão segura ser configurada. Depois, você poderá criar conta, manter seu progresso em vários aparelhos e escolher aparecer no ranking.</p></div>
       <div class="notice"><b>Backend ainda não conectado</b><span>Adicione <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> às variáveis de ambiente de build, usando as credenciais públicas de um projeto Supabase dedicado. Nunca use uma secret key ou service_role no app.</span></div>
@@ -1545,7 +1565,7 @@ function renderAccount() {
 }
 
 async function renderLeaderboard() {
-  if (!isOnlineConfigured()) {
+  if (!isOnlineConfigured) {
     showMenu('Ranking global', 'Classificação casual e participação opcional', '<div class="empty-state">O ranking ainda não está conectado. A participação será opcional; nenhum perfil será listado antes da configuração.</div>');
     return;
   }
@@ -1566,7 +1586,7 @@ function renderMore() {
     { id: 'inv', icon: '⚒', name: 'Inventário', copy: 'Coleção e equipamentos' },
     { id: 'skill', icon: 'ϟ', name: 'Habilidades', copy: 'Trilhas Chama, Tempestade e Astral' },
     { id: 'companions', icon: '✧', name: 'Companheiros', copy: 'Coleção, raridades e especialidades' },
-    { id: 'friends', icon: '♧', name: 'Companheiros', copy: 'Personagens NPC e bônus de XP' },
+    { id: 'friends', icon: '♧', name: 'Amigos NPC', copy: 'Personagens locais e bônus de XP' },
     { id: 'raid', icon: '◆', name: 'Raids solo', copy: 'Chefes e desafios individuais' },
     { id: 'journal', icon: '▤', name: 'Crônicas', copy: 'Histórico e conquistas' },
     { id: 'account', icon: '◎', name: 'Conta global', copy: 'Cadastro, perfil e sincronização' },
@@ -1738,7 +1758,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('beforeunload', persist);
 
 // Primeira entrada, sem depender de rede ou conta externa.
-if (isOnlineConfigured()) {
+if (isOnlineConfigured) {
   window.addEventListener('veu-online-auth-change', () => { void syncOnlineSession(); });
   void initializeOnline().then(() => syncOnlineSession()).catch((error) => {
     onlineMessage = error instanceof Error ? error.message : 'Não foi possível iniciar a sessão online.';

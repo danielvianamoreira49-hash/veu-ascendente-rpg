@@ -5,12 +5,16 @@ test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   (page as typeof page & { __pageErrors?: string[] }).__pageErrors = errors;
-  await page.goto('/');
-  await expect(page.locator('#game canvas')).toBeVisible();
 });
 
+async function openGame(page: import('@playwright/test').Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.goto('/');
+  await expect(page.locator('#game canvas')).toBeVisible();
+}
+
 test('mobile home renders and fits a 390px viewport', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await openGame(page, 390, 844);
   await expect(page.locator('.bottom-nav button')).toHaveCount(5);
   await page.screenshot({ path: 'test-results/screenshots/mobile-home.png', fullPage: true });
   const dimensions = await page.evaluate(() => ({
@@ -22,7 +26,7 @@ test('mobile home renders and fits a 390px viewport', async ({ page }) => {
 });
 
 test('mission dashboard tabs work on a narrow phone', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
+  await openGame(page, 360, 800);
   await page.locator('.bottom-nav [data-id="missions"]').click();
   await expect(page.locator('#modal-title')).toHaveText('Quadro de expedições');
   await expect(page.locator('[data-action="mission-tab"]')).toHaveCount(5);
@@ -40,7 +44,7 @@ test('mission dashboard tabs work on a narrow phone', async ({ page }) => {
 });
 
 test('guild panel remains usable on mobile', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await openGame(page, 390, 844);
   await page.locator('.bottom-nav [data-id="guild"]').click();
   await expect(page.locator('#modal-title')).toHaveText('Guildas e ordens');
   await expect(page.locator('#modal-content')).toContainText('NPC');
@@ -48,7 +52,7 @@ test('guild panel remains usable on mobile', async ({ page }) => {
 });
 
 test('account panel explains missing online credentials without faking a login', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await openGame(page, 390, 844);
   await page.locator('.bottom-nav [data-id="more"]').click();
   await page.locator('[data-action="menu"][data-id="account"]').click();
   await expect(page.locator('#modal-title')).toHaveText('Conta global');
@@ -57,7 +61,7 @@ test('account panel explains missing online credentials without faking a login',
 });
 
 test('leaderboard states that participation is optional before backend setup', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await openGame(page, 390, 844);
   await page.locator('.bottom-nav [data-id="more"]').click();
   await page.locator('[data-action="menu"][data-id="leaderboard"]').click();
   await expect(page.locator('#modal-title')).toHaveText('Ranking global');
@@ -65,7 +69,7 @@ test('leaderboard states that participation is optional before backend setup', a
 });
 
 test('desktop home does not overflow', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await openGame(page, 1280, 800);
   await expect(page.locator('#game canvas')).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(1281);
