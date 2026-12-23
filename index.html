@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#11101b" />
+  <meta name="description" content="Véu Ascendente: Crônicas do Éter — RPG de ação pixel art offline." />
+  <title>Véu Ascendente — Crônicas do Éter</title>
+</head>
+<body>
+  <main id="app">
+    <div id="game" aria-label="Arena de combate do Véu Ascendente"></div>
+
+    <header class="top-hud">
+      <div class="brand-lockup">
+        <div class="brand-mark">V</div>
+        <div class="brand-copy"><strong>VÉU ASCENDENTE</strong><small>CRÔNICAS DO ÉTER</small></div>
+      </div>
+      <div class="top-right">
+        <span class="world-pill" id="meta-world">Floresta das Almas</span>
+        <span class="coin-pill"><b>✦</b><strong id="meta-coins">450</strong></span>
+        <span class="wave-pill" id="meta-wave">ONDA 1</span>
+      </div>
+    </header>
+
+    <section class="player-hud">
+      <div class="player-line"><span class="level-pill" id="meta-level">NV. 1</span><strong id="meta-form">Forma Inicial</strong><span class="xp-copy" id="meta-xp">0 / 109 XP</span></div>
+      <div class="xp-track"><i id="meta-xp-fill"></i></div>
+      <div class="player-details"><span id="meta-friends">+0% XP</span><span>ATQ <b id="meta-attack">20</b></span><span>HP <b id="meta-hp-stat">121</b></span></div>
+      <div class="combat-health"><i id="combat-hp-fill"></i><span id="combat-hp">121 / 121 HP</span></div>
+    </section>
+
+    <section id="boss-bar" class="boss-hud" hidden>
+      <div class="boss-title"><span>CHEFE ESPECIAL</span><strong id="boss-name">Guardião das Raízes</strong><small id="boss-phase">FASE 1</small></div>
+      <div class="boss-track"><i id="boss-hp-fill"></i></div>
+    </section>
+
+    <div id="combat-message" class="combat-message" hidden></div>
+
+    <nav class="skill-controls" aria-label="Habilidades equipadas">
+      <button data-skill-button="0" class="skill-button" type="button"><span class="skill-index">1</span>Projétil Ígneo</button>
+      <button data-skill-button="1" class="skill-button" type="button"><span class="skill-index">2</span>Passo Relampejante</button>
+      <button data-skill-button="2" class="skill-button" type="button"><span class="skill-index">3</span>Explosão Solar</button>
+      <button data-skill-button="3" class="skill-button" type="button"><span class="skill-index">4</span>Escudo Dimensional</button>
+    </nav>
+
+    <nav class="bottom-nav" aria-label="Menu principal">
+      <button data-action="menu" data-id="profile"><span>✧</span>Personagem</button>
+      <button data-action="menu" data-id="inv"><span>⚔</span>Inventário</button>
+      <button data-action="menu" data-id="skill"><span>ϟ</span>Habilidades</button>
+      <button data-action="menu" data-id="gacha"><span>◇</span>Recrutar</button>
+      <button data-action="menu" data-id="friends"><span>♧</span>Amigos</button>
+      <button data-action="menu" data-id="guild"><span>✥</span>Guilda</button>
+      <button data-action="menu" data-id="raid"><span>◆</span>Raids</button>
+      <button data-action="menu" data-id="worlds"><span>◈</span>Mundos</button>
+      <button data-action="menu" data-id="journal"><span>▤</span>Crônicas</button>
+      <button data-action="menu" data-id="settings"><span>⚙</span>Ajustes</button>
+    </nav>
+
+    <div id="modal" class="modal" hidden>
+      <div id="modal-backdrop" class="modal-backdrop"></div>
+      <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <header class="modal-header">
+          <div><h1 id="modal-title">Personagem</h1><p id="modal-subtitle">Atributos e progresso</p></div>
+          <button id="modal-close" class="close-button" type="button" aria-label="Fechar">×</button>
+        </header>
+        <div id="modal-content" class="modal-content"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

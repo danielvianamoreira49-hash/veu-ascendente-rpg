@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Véu Ascendente</string>
+    <string name="title_activity_main">Véu Ascendente</string>
+    <string name="package_name">com.veuascendente.game</string>
+    <string name="custom_url_scheme">com.veuascendente.game</string>
+</resources>
