@@ -10,7 +10,7 @@
 ## Configurar o app
 1. Crie um projeto Supabase dedicado ao Véu Ascendente.
 2. Execute `schema.sql` no SQL Editor do projeto (ou aplique como migration).
-3. Em Authentication → URL Configuration, adicione o domínio oficial e a origem de desenvolvimento. O fluxo de confirmação móvel precisa de um deep link confiável antes de um lançamento em lojas.
+3. Em Authentication → URL Configuration, adicione o domínio web oficial, as origens de desenvolvimento e o callback Android `com.veuascendente.game://auth/callback`. O AndroidManifest e o plugin Capacitor App encaminham esse código ao Supabase Auth.
 4. Copie Project URL e a publishable key (prefixo `sb_publishable_`) para um arquivo `.env`, usando `.env.example` como modelo.
 5. Nunca coloque service_role ou secret key no app. RLS protege os dados enviados por clientes.
 

@@ -1,3 +1,5 @@
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { createClient, type User } from '@supabase/supabase-js';
 
 const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
@@ -30,6 +32,9 @@ export interface LeaderboardEntry {
 
 let currentUser: User | null = null;
 let authListenerReady = false;
+let nativeRedirectReady = false;
+let nativeRedirectInFlight = false;
+const NATIVE_AUTH_CALLBACK = 'com.veuascendente.game://auth/callback';
 
 function client() {
   if (!supabase) throw new Error('A conexão global ainda não foi configurada neste jogo.');
@@ -40,6 +45,37 @@ function signedInUser() {
   return currentUser;
 }
 export function getOnlineUser(): User | null { return currentUser; }
+
+async function handleNativeAuthCallback(rawUrl: string) {
+  let url: URL;
+  try { url = new URL(rawUrl); } catch { return; }
+  if (url.protocol !== 'com.veuascendente.game:' || url.host !== 'auth' || url.pathname !== '/callback') return;
+  const code = url.searchParams.get('code');
+  if (!code || nativeRedirectInFlight) return;
+  nativeRedirectInFlight = true;
+  try {
+    const { data, error } = await client().auth.exchangeCodeForSession(code);
+    if (error) throw error;
+    currentUser = data.user ?? data.session?.user ?? null;
+    window.dispatchEvent(new CustomEvent('veu-online-auth-change'));
+  } finally {
+    nativeRedirectInFlight = false;
+  }
+}
+
+async function initializeNativeAuthRedirect() {
+  if (!Capacitor.isNativePlatform() || nativeRedirectReady) return;
+  nativeRedirectReady = true;
+  await CapacitorApp.addListener('appUrlOpen', (event) => {
+    void handleNativeAuthCallback(event.url).catch((error) => {
+      window.dispatchEvent(new CustomEvent('veu-online-auth-error', {
+        detail: error instanceof Error ? error.message : 'Falha no retorno de autenticação.',
+      }));
+    });
+  });
+  const launch = await CapacitorApp.getLaunchUrl();
+  if (launch?.url) await handleNativeAuthCallback(launch.url);
+}
 
 export async function initializeOnline(): Promise<User | null> {
   if (!supabase) return null;
@@ -54,13 +90,17 @@ export async function initializeOnline(): Promise<User | null> {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
   currentUser = data.session?.user ?? null;
+  await initializeNativeAuthRedirect();
   return currentUser;
 }
 
 export async function signUpWithEmail(email: string, password: string, displayName: string) {
   const { data, error } = await client().auth.signUp({
     email, password,
-    options: { data: { display_name: displayName }, emailRedirectTo: window.location.origin },
+    options: {
+      data: { display_name: displayName },
+      emailRedirectTo: Capacitor.isNativePlatform() ? NATIVE_AUTH_CALLBACK : window.location.origin,
+    },
   });
   if (error) throw error;
   currentUser = data.session?.user ?? null;
