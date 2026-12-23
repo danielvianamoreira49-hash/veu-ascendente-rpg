@@ -34,6 +34,14 @@ O APK de debug destina-se a testes e instalação manual. Não é uma versão as
 - Quadro de expedições com missões diárias, semanais, de guilda e de cada mundo.
 - Quatro capítulos narrativos com objetivos encadeados e recompensas próprias.
 
+### Contas globais e serviços online (fundação)
+- Cadastro e login por e-mail/senha via Supabase Auth, com confirmação de e-mail.
+- Perfil de jogador com nome de exibição; e-mail permanece privado.
+- Save privado na nuvem por conta, com escolha explícita entre restaurar ou enviar quando existem progressos diferentes.
+- Ranking global opt-in; o jogador começa fora da lista pública.
+- A configuração requer projeto Supabase próprio e variáveis VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY. O jogo permanece offline enquanto não forem configuradas.
+- O ranking inicial é casual: o combate ainda é calculado no cliente e não possui anti-cheat competitivo.
+
 ### Sistemas sociais e progressão de guilda offline
 - Amizades NPC locais: +5% XP por amizade, limitado a dez (+50%).
 - Guildas com salão evolutivo (níveis 1–5), prestígio, contribuição diária limitada e três pesquisas permanentes.
@@ -101,6 +109,14 @@ Para versões posteriores, envie uma tag `v*`; o workflow cria a Release e anexa
 - [ ] Teste de desempenho em diferentes aparelhos.
 
 A compilação concluída confirma que o projeto gera um APK; ela não substitui o teste em dispositivo físico.
+
+## Testes visuais e segurança de dependências
+
+- Playwright executa cenários mobile (390×844 e 360×800) e desktop; guarda screenshots, trace e relatório HTML.
+- GitHub Actions instala Chromium, executa testes visuais, `npm audit --audit-level=high`, build web e APK Android.
+- A geração de evidências fica disponível como artefato da execução do workflow.
+
+Consulte `supabase/README.md` para configurar autenticação e sincronização, e `supabase/schema.sql` para as tabelas com RLS.
 
 ## Licenças
 

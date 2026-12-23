@@ -1410,7 +1410,7 @@ async function submitOnlineAccount() {
   if (onlineBusy) return;
   const email = $<HTMLInputElement>('#account-email').value.trim().toLowerCase();
   const password = $<HTMLInputElement>('#account-password').value;
-  const displayName = $<HTMLInputElement>('#account-display-name')?.value.trim() ?? '';
+  const displayName = document.querySelector<HTMLInputElement>('#account-display-name')?.value.trim() ?? '';
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     onlineMessage = 'Informe um e-mail válido.';
     renderAccount();
