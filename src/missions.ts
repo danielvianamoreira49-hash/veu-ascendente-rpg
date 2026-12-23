@@ -180,10 +180,15 @@ export function recordMissionProgress(
   worldIndex?: number,
   bossId?: string,
   inGuild = false,
+  currentLevel = MAX_LEVEL,
 ): MissionState {
   refreshMissionPeriods(state);
   for (const mission of ALL_MISSIONS) {
     if (mission.metric !== metric || (mission.category === 'guild' && !inGuild)) continue;
+    if (mission.category === 'story') {
+      const chapterIndex = STORY_CHAPTERS.findIndex((chapter) => chapter.missionIds.includes(mission.id));
+      if (chapterIndex > 0 && !chapterIsUnlocked(state, chapterIndex, currentLevel)) continue;
+    }
     if (mission.worldIndex !== undefined && mission.worldIndex !== worldIndex) continue;
     if (mission.bossId && mission.bossId !== bossId) continue;
     if (state.claimed.includes(mission.id)) continue;
@@ -198,7 +203,10 @@ export function missionProgress(state: MissionState, mission: MissionDefinition)
   return Math.min(mission.target, state.progress[mission.id] ?? 0);
 }
 
-export function chapterIsUnlocked(state: MissionState, chapterIndex: number): boolean {
+export function chapterIsUnlocked(state: MissionState, chapterIndex: number, currentLevel = MAX_LEVEL): boolean {
+  const chapter = STORY_CHAPTERS[chapterIndex];
+  if (!chapter) return false;
+  if (currentLevel < chapter.level) return false;
   if (chapterIndex <= 0) return true;
   return state.chaptersClaimed.includes(STORY_CHAPTERS[chapterIndex - 1]?.id ?? '');
 }

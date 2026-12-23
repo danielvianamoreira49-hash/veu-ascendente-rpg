@@ -85,7 +85,7 @@ function addHistory(message: string) {
 }
 
 function recordQuestEvent(metric: MissionMetric, amount = 1, worldIndex = S.selectedWorld, bossId?: string) {
-  S.missions = recordMissionProgress(S.missions, metric, amount, worldIndex, bossId, Boolean(S.guild.id));
+  S.missions = recordMissionProgress(S.missions, metric, amount, worldIndex, bossId, Boolean(S.guild.id), S.level);
 }
 
 function localDayKey() {
@@ -1208,7 +1208,7 @@ function renderMissionItem(mission: MissionDefinition) {
 
 function renderStoryChapters() {
   return STORY_CHAPTERS.map((chapter, index) => {
-    const unlocked = chapterIsUnlocked(S.missions, index);
+    const unlocked = chapterIsUnlocked(S.missions, index, S.level);
     const completed = chapterIsComplete(S.missions, chapter);
     const claimed = S.missions.chaptersClaimed.includes(chapter.id);
     const chapterMissions = chapter.missionIds.map((id) => MISSION_BY_ID.get(id)).filter((mission): mission is MissionDefinition => !!mission);
@@ -1257,7 +1257,7 @@ function claimMission(id: string) {
 function claimStoryChapter(id: string) {
   const index = STORY_CHAPTERS.findIndex((chapter) => chapter.id === id);
   const chapter = STORY_CHAPTERS[index];
-  if (!chapter || !chapterIsUnlocked(S.missions, index) || !chapterIsComplete(S.missions, chapter) || S.missions.chaptersClaimed.includes(id)) return;
+  if (!chapter || !chapterIsUnlocked(S.missions, index, S.level) || !chapterIsComplete(S.missions, chapter) || S.missions.chaptersClaimed.includes(id)) return;
   S.missions.chaptersClaimed.push(id);
   addCoins(chapter.rewardCoins);
   gainXP(chapter.rewardXp);
