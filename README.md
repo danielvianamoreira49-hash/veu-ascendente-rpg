@@ -48,7 +48,7 @@ O APK de debug destina-se a testes e instalação manual. Não é uma versão as
 - Pesquisas da guilda: Biblioteca Astral (XP), Muralha dos Guardiões (vida/defesa) e Oficina do Éter (ataque).
 - Quadro de missões semanais de guilda, com tarefas de combate e contribuição.
 - Raids individuais offline, com progresso de missão.
-- NPCs são simulados e identificados. Não há jogadores reais, chat, multiplayer online ou sincronização entre dispositivos nesta versão.
+- NPCs são simulados e identificados. Não há chat, multiplayer em tempo real ou guildas online nesta versão. A sincronização de save entre dispositivos ficará disponível após configurar o backend Supabase.
 
 ### Persistência e mobile
 - Salvamento automático local, migração de saves v4 para v5 e importação/exportação de progresso.
