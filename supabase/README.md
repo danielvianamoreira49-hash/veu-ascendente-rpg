@@ -6,7 +6,7 @@ O projeto Supabase dedicado já está criado e ativo na região de São Paulo:
 - Project ref: `cwqdbvicxiatgmeogrbf`
 - Project URL: `https://cwqdbvicxiatgmeogrbf.supabase.co`
 - Região: `sa-east-1`
-- Migration aplicada: `initial_global_accounts`
+- Migrations aplicadas: `initial_global_accounts` e `revoke_anonymous_cloud_save_access`
 
 O cliente do jogo usa a URL e a publishable key pública em `src/online-config.ts`. A publishable key foi feita para clientes e não substitui RLS. Nunca coloque uma secret key ou `service_role` no app.
 
@@ -56,4 +56,5 @@ O projeto possui smoke tests Playwright para verificar:
 - Auth com cadastro permitido e confirmação de e-mail ligada.
 - API pública do ranking.
 - Bloqueio de leitura anônima de IDs privados e saves.
+- Teste transacional no Postgres: duas contas sintéticas, isolamento de saves, leitura pública por adesão e bloqueio de gravação cruzada; a transação foi revertida sem deixar dados de teste.
 - Interfaces mobile e desktop.
