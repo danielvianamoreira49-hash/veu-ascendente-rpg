@@ -39,7 +39,8 @@ O APK de debug destina-se a testes e instalação manual. Não é uma versão as
 - Perfil de jogador com nome de exibição; e-mail permanece privado.
 - Save privado na nuvem por conta, com escolha explícita entre restaurar ou enviar quando existem progressos diferentes.
 - Ranking global opt-in; o jogador começa fora da lista pública.
-- A configuração requer projeto Supabase próprio e variáveis VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY. O jogo permanece offline enquanto não forem configuradas.
+- Backend dedicado Supabase criado em São Paulo e schema RLS aplicado; o cliente já aponta para o projeto usando uma publishable key pública.
+- Para abrir cadastros a todos, ainda é necessário configurar SMTP próprio e autorizar o callback Android no Supabase.
 - O ranking inicial é casual: o combate ainda é calculado no cliente e não possui anti-cheat competitivo.
 
 ### Sistemas sociais e progressão de guilda offline
@@ -108,8 +109,10 @@ Para versões posteriores, envie uma tag `v*`; o workflow cria a Release e anexa
 - [x] TypeScript e Vite build.
 - [x] Sincronização Capacitor 8.
 - [x] Compilação Android debug em CI.
-- [ ] Backend Supabase dedicado criado, configurado e validado com cadastro real.
-- [ ] Teste de confirmação de e-mail e deep link em aparelho Android físico.
+- [x] Projeto Supabase dedicado criado e migration com RLS aplicada.
+- [x] Cliente conectado ao projeto e URL/chave pública configuradas.
+- [ ] SMTP próprio e allowlist de redirect configurados para abertura global.
+- [ ] Cadastro com e-mail real, confirmação e deep link em aparelho Android físico.
 - [ ] Teste de instalação e execução em aparelho Android físico.
 - [ ] Teste de desempenho em diferentes aparelhos.
 
@@ -128,9 +131,9 @@ Consulte `supabase/README.md` para configurar autenticação e sincronização, 
 
 ## Estado online e lançamento global
 
-A interface de conta, autenticação, save na nuvem e ranking opcional está implementada, mas **não está ativa em produção** até que um projeto Supabase próprio seja criado, o schema RLS seja aplicado e as variáveis de ambiente sejam configuradas. O jogo continua funcionando offline até isso acontecer.
+A interface de conta, autenticação, save na nuvem e ranking opcional está conectada ao projeto Supabase dedicado (região São Paulo); a migration RLS já foi aplicada. O cliente usa apenas a publishable key pública. A abertura global ainda depende de configurar SMTP próprio para envio de confirmação a e-mails externos e autorizar `com.veuascendente.game://auth/callback` na URL allowlist do Supabase. Consulte `supabase/README.md` para os links e passos finais.
 
-O ranking deste alpha é casual: a progressão é calculada no cliente e não existe anti-cheat competitivo. Não há multiplayer em tempo real, chat, guildas globais ou sincronização de atividades de grupo nesta versão. Consulte `supabase/README.md` antes de ativar os serviços online.
+O ranking deste alpha é casual: a progressão é calculada no cliente e não existe anti-cheat competitivo. Não há multiplayer em tempo real, chat, guildas globais ou sincronização de atividades de grupo nesta versão.
 
 ## Licenças
 
