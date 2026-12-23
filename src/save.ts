@@ -1,4 +1,5 @@
 import { MAX_LEVEL, SKILLS, ITEMS, FRIEND_SUGGESTIONS, COMPANIONS, GUILD_LIST, BOSSES, type Slot } from './data';
+import { createMissionState, sanitizeMissionState, type MissionState } from './missions';
 
 export interface PendingRaid { bossId: string; options: string[]; relicId: string }
 
@@ -17,7 +18,16 @@ export interface SaveData {
   skillSlots: string[];
   companions: Record<string, number>;
   friends: string[];
-  guild: { id: string | null; contribution: number; guildXp: number };
+  guild: {
+    id: string | null;
+    contribution: number;
+    guildXp: number;
+    hallLevel: number;
+    research: { wisdom: number; bulwark: number; arsenal: number };
+    donationDay: string;
+    donationsToday: number;
+  };
+  missions: MissionState;
   relics: string[];
   raidClears: Record<string, number>;
   pendingRaid: PendingRaid | null;
@@ -27,20 +37,22 @@ export interface SaveData {
   settings: { effects: boolean; sound: boolean; damageNumbers: boolean };
 }
 
-const KEY = 'veu-ascendente-save-v4';
-const LEGACY_KEYS = ['veu-ascendente-save-v3', 'veu-save-v2', 'veu-save-v1'];
+const KEY = 'veu-ascendente-save-v5';
+const LEGACY_KEYS = ['veu-ascendente-save-v4', 'veu-ascendente-save-v3', 'veu-save-v2', 'veu-save-v1'];
 const DEFAULT_EQUIPPED: Record<Slot, string | null> = {
   weapon: 'adaga', head: null, chest: null, hands: null, feet: null, ring: null, amulet: null, seal: null,
 };
 
 export function createFreshSave(): SaveData {
   return {
-    version: 4, level: 1, xp: 0, coins: 450, skillPoints: 0, wave: 1, kills: 0,
+    version: 5, level: 1, xp: 0, coins: 450, skillPoints: 0, wave: 1, kills: 0,
     inventory: { adaga: 1, 'coroa-cobre': 1, 'tunica-linho': 1, 'luvas-couro': 1, 'botas-viajante': 1 },
     itemLevels: {},
     equipped: { ...DEFAULT_EQUIPPED, head: 'coroa-cobre', chest: 'tunica-linho', hands: 'luvas-couro', feet: 'botas-viajante' },
     skills: { ember: 1 }, skillSlots: ['ember', 'spark-dash', 'solar', 'astral-shield'],
-    companions: {}, friends: [], guild: { id: null, contribution: 0, guildXp: 0 }, relics: [],
+    companions: {}, friends: [],
+    guild: { id: null, contribution: 0, guildXp: 0, hallLevel: 1, research: { wisdom: 0, bulwark: 0, arsenal: 0 }, donationDay: '', donationsToday: 0 },
+    missions: createMissionState(), relics: [],
     raidClears: {}, pendingRaid: null, pity: { companions: 0, weapons: 0 }, history: [], selectedWorld: 0,
     settings: { effects: true, sound: true, damageNumbers: true },
   };
@@ -99,10 +111,11 @@ export function loadSave(): SaveData {
       }
     }
     const guild = isRecord(parsed.guild) ? parsed.guild : {};
+    const guildResearch = isRecord(guild.research) ? guild.research : {};
     const pity = isRecord(parsed.pity) ? parsed.pity : {};
     const settings = isRecord(parsed.settings) ? parsed.settings : {};
     const result: SaveData = {
-      version: 4,
+      version: 5,
       level: int(parsed.level ?? parsed.lvl, 1, 1, MAX_LEVEL),
       xp: int(parsed.xp, 0, 0, 10_000_000),
       coins: int(parsed.coins, 450),
@@ -116,7 +129,16 @@ export function loadSave(): SaveData {
       skillSlots: [...new Set(stringArray(parsed.skillSlots).filter((id) => SKILLS.some((skill) => skill.id === id)))].slice(0, 4).length ? [...new Set(stringArray(parsed.skillSlots).filter((id) => SKILLS.some((skill) => skill.id === id)))].slice(0, 4) : [...base.skillSlots],
       companions: companionCounts,
       friends,
-      guild: { id: typeof guild.id === 'string' && GUILD_LIST.some((entry) => entry.id === guild.id) ? guild.id : null, contribution: int(guild.contribution, 0), guildXp: int(guild.guildXp, 0) },
+      guild: {
+        id: typeof guild.id === 'string' && GUILD_LIST.some((entry) => entry.id === guild.id) ? guild.id : null,
+        contribution: int(guild.contribution, 0),
+        guildXp: int(guild.guildXp, 0),
+        hallLevel: int(guild.hallLevel, 1, 1, 5),
+        research: { wisdom: int(guildResearch.wisdom, 0, 0, 5), bulwark: int(guildResearch.bulwark, 0, 0, 5), arsenal: int(guildResearch.arsenal, 0, 0, 5) },
+        donationDay: typeof guild.donationDay === 'string' ? guild.donationDay : '',
+        donationsToday: int(guild.donationsToday, 0, 0, 3),
+      },
+      missions: sanitizeMissionState(parsed.missions ?? parsed.questState),
       relics: [...new Set([...stringArray(parsed.relics), ...Object.keys(inventory)])].filter((id) => ITEMS.some((item) => item.id === id && item.relic)).slice(0, 50),
       raidClears: isRecord(parsed.raidClears) ? Object.fromEntries(Object.entries(parsed.raidClears).filter(([k]) => BOSSES.some((boss) => boss.id === k)).map(([k, v]) => [k, int(v, 0)])) : {},
       pendingRaid: (() => {
@@ -150,7 +172,7 @@ export function loadSave(): SaveData {
 
 export function saveGame(save: SaveData): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...save, version: 4 }));
+    localStorage.setItem(KEY, JSON.stringify({ ...save, version: 5 }));
   } catch (error) {
     console.warn('Não foi possível salvar o progresso local.', error);
   }
