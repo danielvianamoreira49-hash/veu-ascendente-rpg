@@ -115,7 +115,7 @@ class VeilScene extends Phaser.Scene {
   private evolutionUntil = 0;
   private evolutionStartedAt = 0;
   private skillReady: Record<string, number> = {};
-  private time = 0;
+  private elapsedMs = 0;
   private flashMessage = '';
   private flashUntil = 0;
   private invulnerableUntil = 0;
@@ -226,7 +226,7 @@ class VeilScene extends Phaser.Scene {
       accent: definition?.accent ?? (elite ? 0xffdda0 : creature.accent),
       name: definition?.name ?? (elite ? `Sentinela ${getWorld().name}` : creature.name),
       damage: definition?.damage ?? (elite ? 17 : 8 + S.wave * 0.55),
-      attackAt: this.time + Phaser.Math.Between(1600, 2800),
+      attackAt: this.elapsedMs + Phaser.Math.Between(1600, 2800),
       telegraphUntil: 0,
       targetX: x,
       targetY: y,
@@ -235,7 +235,7 @@ class VeilScene extends Phaser.Scene {
   }
   private message(text: string) {
     this.flashMessage = text;
-    this.flashUntil = this.time + 2500;
+    this.flashUntil = this.elapsedMs + 2500;
   }
   startRaid(bossId: string) {
     const boss = BOSSES.find((entry) => entry.id === bossId) ?? BOSSES[0];
@@ -253,13 +253,13 @@ class VeilScene extends Phaser.Scene {
     const skill = SKILLS.find((entry) => entry.id === skillId);
     if (!skill || (S.skills[skillId] ?? 0) <= 0) { this.message('Habilidade ainda não desbloqueada.'); return; }
     const rank = S.skills[skillId] ?? 1;
-    if ((this.skillReady[skillId] ?? 0) > this.time) { this.message('Habilidade em recarga.'); return; }
-    this.skillReady[skillId] = this.time + Math.max(1700, skill.cooldown * (1 - rank * 0.045));
+    if ((this.skillReady[skillId] ?? 0) > this.elapsedMs) { this.message('Habilidade em recarga.'); return; }
+    this.skillReady[skillId] = this.elapsedMs + Math.max(1700, skill.cooldown * (1 - rank * 0.045));
     const stats = this.stats();
     const damage = (stats.atk + S.level * 0.7) * skill.damage * (1 + rank * 0.22);
     const nearest = this.foes.slice().sort((a, b) => this.distance(a) - this.distance(b))[0];
     if (skill.effect === 'heal') this.hp = Math.min(stats.hp, this.hp + stats.hp * (0.24 + rank * 0.06));
-    if (skill.effect === 'shield') { this.shieldUntil = this.time + 4200 + rank * 500; this.hp = Math.min(stats.hp, this.hp + stats.hp * 0.05); }
+    if (skill.effect === 'shield') { this.shieldUntil = this.elapsedMs + 4200 + rank * 500; this.hp = Math.min(stats.hp, this.hp + stats.hp * 0.05); }
     if (skill.effect === 'dash') {
       const startX = this.px;
       const startY = this.py;
@@ -268,7 +268,7 @@ class VeilScene extends Phaser.Scene {
       const len = Math.max(1, Math.hypot(dx, dy));
       this.px = Phaser.Math.Clamp(this.px + dx / len * 125, 22, this.scale.width - 22);
       this.py = Phaser.Math.Clamp(this.py + dy / len * 125, 55, this.scale.height - 22);
-      this.invulnerableUntil = this.time + 500;
+      this.invulnerableUntil = this.elapsedMs + 500;
       const pathTargets = this.foes.slice().filter((foe) => {
         const px = foe.x - startX;
         const py = foe.y - startY;
@@ -276,24 +276,24 @@ class VeilScene extends Phaser.Scene {
         return Math.hypot(foe.x - (startX + dx * projection), foe.y - (startY + dy * projection)) < 42;
       });
       pathTargets.forEach((foe) => this.damageFoe(foe, damage));
-      this.effects.push({ x: this.px, y: this.py, radius: 64, color: skill.color, until: this.time + 450, type: 'slash' });
+      this.effects.push({ x: this.px, y: this.py, radius: 64, color: skill.color, until: this.elapsedMs + 450, type: 'slash' });
     }
     if (skill.effect === 'chain' && nearest) {
       const sorted = this.foes.slice().sort((a, b) => this.distance(a) - this.distance(b)).slice(0, Math.min(5, 2 + rank));
       sorted.forEach((foe) => this.damageFoe(foe, damage * 0.82));
-      this.effects.push({ x: nearest.x, y: nearest.y, radius: skill.radius, color: skill.color, until: this.time + 500, type: 'chain' });
+      this.effects.push({ x: nearest.x, y: nearest.y, radius: skill.radius, color: skill.color, until: this.elapsedMs + 500, type: 'chain' });
     } else if (skill.effect === 'beam' && nearest) {
       this.damageFoe(nearest, damage);
-      this.effects.push({ x: nearest.x, y: nearest.y, radius: 24 + rank * 5, color: skill.color, until: this.time + 320, type: 'beam' });
+      this.effects.push({ x: nearest.x, y: nearest.y, radius: 24 + rank * 5, color: skill.color, until: this.elapsedMs + 320, type: 'beam' });
     } else if (skill.effect === 'burst' || skill.effect === 'nova') {
       this.foes.forEach((foe) => { if (this.distance(foe) <= skill.radius) this.damageFoe(foe, damage); });
-      this.effects.push({ x: this.px, y: this.py, radius: skill.radius, color: skill.color, until: this.time + 650, type: 'ring' });
+      this.effects.push({ x: this.px, y: this.py, radius: skill.radius, color: skill.color, until: this.elapsedMs + 650, type: 'ring' });
     }
     if ((skill.effect === 'heal' || skill.effect === 'shield') && skill.damage > 0) {
       this.foes.slice().filter((foe) => this.distance(foe) <= skill.radius).forEach((foe) => this.damageFoe(foe, damage));
     }
     if (skill.effect === 'heal' || skill.effect === 'shield') {
-      this.effects.push({ x: this.px, y: this.py, radius: skill.radius || 58, color: skill.color, until: this.time + 850, type: 'ring' });
+      this.effects.push({ x: this.px, y: this.py, radius: skill.radius || 58, color: skill.color, until: this.elapsedMs + 850, type: 'ring' });
     }
     if (skill.effect === 'nova' && skill.id === 'gravity') this.foes.forEach((foe) => { foe.x -= (foe.x - this.px) * 0.08; foe.y -= (foe.y - this.py) * 0.08; });
     this.message(`${skill.name} • R${rank}`);
@@ -311,7 +311,7 @@ class VeilScene extends Phaser.Scene {
       number.setDepth(20);
       this.tweens.add({ targets: number, y: number.y - 25, alpha: 0, duration: 520, onComplete: () => number.destroy() });
     }
-    if (crit) { this.effects.push({ x: foe.x, y: foe.y, radius: 22, color: 0xffec9a, until: this.time + 380, type: 'crit' }); playTone(720, 0.05); }
+    if (crit) { this.effects.push({ x: foe.x, y: foe.y, radius: 22, color: 0xffec9a, until: this.elapsedMs + 380, type: 'crit' }); playTone(720, 0.05); }
     if (foe.hp <= 0) this.defeatFoe(foe);
   }
   private defeatFoe(foe: Foe) {
@@ -340,25 +340,25 @@ class VeilScene extends Phaser.Scene {
       S.guild.guildXp += foe.boss ? 30 : foe.elite ? 5 : 1;
       S.guild.contribution += foe.boss ? 10 : 1;
     }
-    this.effects.push({ x: foe.x, y: foe.y, radius: foe.size * 2, color: foe.accent, until: this.time + 420, type: 'ring' });
+    this.effects.push({ x: foe.x, y: foe.y, radius: foe.size * 2, color: foe.accent, until: this.elapsedMs + 420, type: 'ring' });
     if (foe.boss) playTone(180, 0.48);
     void gained;
     persist();
   }
   private triggerEvolution(formName: string) {
-    this.evolutionStartedAt = this.time;
-    this.evolutionUntil = this.time + 4200;
-    this.invulnerableUntil = Math.max(this.invulnerableUntil, this.time + 900);
+    this.evolutionStartedAt = this.elapsedMs;
+    this.evolutionUntil = this.elapsedMs + 4200;
+    this.invulnerableUntil = Math.max(this.invulnerableUntil, this.elapsedMs + 900);
     this.cameras.main.flash(720, 145, 185, 255);
     this.cameras.main.shake(360, 0.006);
     const form = currentForm();
     [42, 68, 94, 120].forEach((radius, index) => {
-      this.effects.push({ x: this.px, y: this.py, radius, color: index % 2 ? form.accent : form.aura, until: this.time + 850 + index * 160, type: 'ring' });
+      this.effects.push({ x: this.px, y: this.py, radius, color: index % 2 ? form.accent : form.aura, until: this.elapsedMs + 850 + index * 160, type: 'ring' });
     });
     for (let i = 0; i < 18; i++) {
       const angle = (Math.PI * 2 * i) / 18;
       const distance = 40 + (i % 3) * 16;
-      this.effects.push({ x: this.px + Math.cos(angle) * distance, y: this.py + Math.sin(angle) * distance, radius: 8 + (i % 4) * 2, color: i % 2 ? form.accent : form.aura, until: this.time + 750 + (i % 4) * 100, type: 'crit' });
+      this.effects.push({ x: this.px + Math.cos(angle) * distance, y: this.py + Math.sin(angle) * distance, radius: 8 + (i % 4) * 2, color: i % 2 ? form.accent : form.aura, until: this.elapsedMs + 750 + (i % 4) * 100, type: 'crit' });
     }
     this.message(`ASCENSÃO • ${formName}`);
     playTone(260, 0.22);
@@ -389,12 +389,12 @@ class VeilScene extends Phaser.Scene {
     void foe;
   }
   private playerDamage(amount: number) {
-    if (this.time < this.invulnerableUntil) return;
+    if (this.elapsedMs < this.invulnerableUntil) return;
     const stats = this.stats();
     const reduction = Math.min(0.72, stats.def / (stats.def + 125));
-    const shield = this.time < this.shieldUntil ? 0.5 : 1;
+    const shield = this.elapsedMs < this.shieldUntil ? 0.5 : 1;
     this.hp -= amount * (1 - reduction) * shield;
-    this.invulnerableUntil = this.time + 320;
+    this.invulnerableUntil = this.elapsedMs + 320;
     if (this.hp <= 0) {
       this.hp = Math.max(1, stats.hp * 0.55);
       this.px = this.scale.width / 2;
@@ -409,7 +409,7 @@ class VeilScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     const dt = Math.min(delta, 48) / 1000;
-    this.time += delta;
+    this.elapsedMs += delta;
     if (activeMenu !== 'none') { this.drawArena(); return; }
     const keyboard = this.keys;
     let vx = this.move.x;
@@ -436,22 +436,22 @@ class VeilScene extends Phaser.Scene {
         if (foe.boss) this.cameras.main.shake(220, 0.004 + phase * 0.002);
       }
       const foeSpeed = foe.boss ? 35 + phase * 13 : foe.elite ? 58 : 45 + Math.min(35, S.wave * 1.1);
-      if (foe.telegraphUntil > this.time) {
+      if (foe.telegraphUntil > this.elapsedMs) {
         // O chefe mantém seu padrão de ataque claramente sinalizado.
       } else if (distance > foe.size + 24) {
         foe.x += dx / distance * foeSpeed * dt;
         foe.y += dy / distance * foeSpeed * dt;
       }
-      if (distance < foe.size + 20 && this.time > foe.attackAt && !foe.boss) {
+      if (distance < foe.size + 20 && this.elapsedMs > foe.attackAt && !foe.boss) {
         this.playerDamage(foe.damage);
-        foe.attackAt = this.time + 1450;
+        foe.attackAt = this.elapsedMs + 1450;
       }
-      if (foe.boss && this.time > foe.attackAt && foe.telegraphUntil <= this.time) {
+      if (foe.boss && this.elapsedMs > foe.attackAt && foe.telegraphUntil <= this.elapsedMs) {
         foe.targetX = this.px;
         foe.targetY = this.py;
-        foe.telegraphUntil = this.time + 900;
-        foe.attackAt = this.time + Math.max(2200, 3400 - foe.phase * 450);
-      } else if (foe.boss && foe.telegraphUntil > 0 && this.time >= foe.telegraphUntil) {
+        foe.telegraphUntil = this.elapsedMs + 900;
+        foe.attackAt = this.elapsedMs + Math.max(2200, 3400 - foe.phase * 450);
+      } else if (foe.boss && foe.telegraphUntil > 0 && this.elapsedMs >= foe.telegraphUntil) {
         const targetDistance = Math.hypot(this.px - foe.targetX, this.py - foe.targetY);
         let hit = false;
         if (foe.kind === 'crystal') {
@@ -488,10 +488,10 @@ class VeilScene extends Phaser.Scene {
     const baseSpeed = Math.max(300, 790 - S.level * 0.7);
     const attackSpeed = baseSpeed * (isHeavy ? 1.42 : isTwin ? 0.7 : isStaff ? 1.12 : 1);
     const attackRange = isSpear ? 218 : isStaff ? 188 : isHeavy ? 112 : isTwin ? 91 : 116;
-    if (nearest && this.distance(nearest) < attackRange && this.time >= this.lastAttack) {
-      this.lastAttack = this.time + attackSpeed;
-      this.attackAnimStartedAt = this.time;
-      this.attackAnimUntil = this.time + (isHeavy ? 310 : isTwin ? 145 : 205);
+    if (nearest && this.distance(nearest) < attackRange && this.elapsedMs >= this.lastAttack) {
+      this.lastAttack = this.elapsedMs + attackSpeed;
+      this.attackAnimStartedAt = this.elapsedMs;
+      this.attackAnimUntil = this.elapsedMs + (isHeavy ? 310 : isTwin ? 145 : 205);
       const baseDamage = stats.atk * (0.48 + tierOrder[weapon.tier] * 0.1);
       const attackDamage = baseDamage * (isHeavy ? 1.38 : isTwin ? 0.76 : isStaff ? 1.12 : 1);
       const angle = Math.atan2(nearest.y - this.py, nearest.x - this.px);
@@ -508,25 +508,25 @@ class VeilScene extends Phaser.Scene {
           const across = Math.abs(vx * dirY - vy * dirX);
           if (along > 18 && along < attackRange + 24 && across < 24 + foe.size * 0.35) this.damageFoe(foe, attackDamage * (along > attackRange * 0.72 ? 0.82 : 1));
         });
-        this.attackTrail = { x1: this.px, y1: this.py, x2: this.px + dirX * Math.min(attackRange, this.distance(nearest)), y2: this.py + dirY * Math.min(attackRange, this.distance(nearest)), color: weapon.color, until: this.time + 240, width: 7, pattern: 'line' };
+        this.attackTrail = { x1: this.px, y1: this.py, x2: this.px + dirX * Math.min(attackRange, this.distance(nearest)), y2: this.py + dirY * Math.min(attackRange, this.distance(nearest)), color: weapon.color, until: this.elapsedMs + 240, width: 7, pattern: 'line' };
       } else if (isHeavy) {
         // Martelo, machado e foice: golpe lento, amplo e com impacto radial.
         attackTargets.forEach((foe) => { if (this.distance(foe) < 104 + foe.size && Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(foe.y - this.py, foe.x - this.px) - angle)) < 1.75) this.damageFoe(foe, attackDamage); });
-        this.attackTrail = { x1: this.px, y1: this.py, x2: nearest.x, y2: nearest.y, color: weapon.color, until: this.time + 360, width: 12, pattern: 'slam' };
-        this.effects.push({ x: nearest.x, y: nearest.y, radius: 98, color: weapon.color, until: this.time + 430, type: 'ring' });
+        this.attackTrail = { x1: this.px, y1: this.py, x2: nearest.x, y2: nearest.y, color: weapon.color, until: this.elapsedMs + 360, width: 12, pattern: 'slam' };
+        this.effects.push({ x: nearest.x, y: nearest.y, radius: 98, color: weapon.color, until: this.elapsedMs + 430, type: 'ring' });
       } else if (isStaff) {
         // Cajado: projétil arcano de alcance maior e impacto concentrado.
         this.damageFoe(nearest, attackDamage * 1.18);
-        this.attackTrail = { x1: this.px, y1: this.py, x2: nearest.x, y2: nearest.y, color: weapon.color, until: this.time + 260, width: 6, pattern: 'bolt' };
-        this.effects.push({ x: nearest.x, y: nearest.y, radius: 38, color: weapon.color, until: this.time + 390, type: 'beam' });
+        this.attackTrail = { x1: this.px, y1: this.py, x2: nearest.x, y2: nearest.y, color: weapon.color, until: this.elapsedMs + 260, width: 6, pattern: 'bolt' };
+        this.effects.push({ x: nearest.x, y: nearest.y, radius: 38, color: weapon.color, until: this.elapsedMs + 390, type: 'beam' });
       } else if (isTwin) {
         // Lâminas duplas: duas passadas rápidas, com alcance curto e boa cobertura lateral.
         attackTargets.forEach((foe) => {
           const offset = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(foe.y - this.py, foe.x - this.px) - angle));
           if (this.distance(foe) < 91 + foe.size && offset < 1.95) this.damageFoe(foe, attackDamage);
         });
-        this.effects.push({ x: this.px + dirX * 28, y: this.py + dirY * 28, radius: 54, color: weapon.color, until: this.time + 190, type: 'slash' });
-        this.attackTrail = { x1: this.px, y1: this.py, x2: this.px + dirX * 55, y2: this.py + dirY * 55, color: weapon.color, until: this.time + 190, width: 5, pattern: 'sweep' };
+        this.effects.push({ x: this.px + dirX * 28, y: this.py + dirY * 28, radius: 54, color: weapon.color, until: this.elapsedMs + 190, type: 'slash' });
+        this.attackTrail = { x1: this.px, y1: this.py, x2: this.px + dirX * 55, y2: this.py + dirY * 55, color: weapon.color, until: this.elapsedMs + 190, width: 5, pattern: 'sweep' };
       } else {
         // Espadas e adagas: corte frontal equilibrado.
         attackTargets.forEach((foe) => {
@@ -534,7 +534,7 @@ class VeilScene extends Phaser.Scene {
           const offset = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(foe.y - this.py, foe.x - this.px) - angle));
           if (distance < 116 + foe.size && offset < 1.35) this.damageFoe(foe, attackDamage);
         });
-        this.effects.push({ x: this.px + dirX * 35, y: this.py + dirY * 35, radius: 34, color: weapon.color, until: this.time + 220, type: 'slash' });
+        this.effects.push({ x: this.px + dirX * 35, y: this.py + dirY * 35, radius: 34, color: weapon.color, until: this.elapsedMs + 220, type: 'slash' });
       }
     }
 
@@ -579,8 +579,8 @@ class VeilScene extends Phaser.Scene {
     });
 
     this.foes.forEach((foe) => {
-      if (foe.telegraphUntil > this.time) {
-        const pulse = 0.65 + Math.sin(this.time / 90) * 0.15;
+      if (foe.telegraphUntil > this.elapsedMs) {
+        const pulse = 0.65 + Math.sin(this.elapsedMs / 90) * 0.15;
         const radius = 92 + foe.phase * 18;
         g.lineStyle(3, 0xff6b74, pulse);
         if (foe.kind === 'crystal') {
@@ -634,7 +634,7 @@ class VeilScene extends Phaser.Scene {
         g.fillRect(foe.x - r * 0.46, foe.y - r * 0.24, r * 0.25, r * 0.12);
         g.fillRect(foe.x + r * 0.2, foe.y - r * 0.24, r * 0.25, r * 0.12);
         g.fillStyle(foe.accent, 0.9).fillRect(foe.x - r * 0.9, foe.y + r * 0.68, r * 1.8, 5);
-        g.lineStyle(3, foe.accent, 0.85).strokeCircle(foe.x, foe.y, r + 5 + Math.sin(this.time / 170) * 2);
+        g.lineStyle(3, foe.accent, 0.85).strokeCircle(foe.x, foe.y, r + 5 + Math.sin(this.elapsedMs / 170) * 2);
       } else {
         g.fillStyle(foe.color, 0.28).fillCircle(foe.x, foe.y, r + 6);
         g.fillStyle(foe.color);
@@ -678,9 +678,9 @@ class VeilScene extends Phaser.Scene {
 
     const form = currentForm();
     const formIndex = FORMS.indexOf(form);
-    const aura = 17 + Math.sin(this.time / 150) * 2 + formIndex * 3;
+    const aura = 17 + Math.sin(this.elapsedMs / 150) * 2 + formIndex * 3;
     const weapon = byId(S.equipped.weapon ?? 'adaga') ?? WEAPONS[0];
-    if (this.time < this.shieldUntil) g.lineStyle(3, 0x9eeaff, 0.7).strokeCircle(this.px, this.py, 34 + Math.sin(this.time / 80) * 3);
+    if (this.elapsedMs < this.shieldUntil) g.lineStyle(3, 0x9eeaff, 0.7).strokeCircle(this.px, this.py, 34 + Math.sin(this.elapsedMs / 80) * 3);
     if (formIndex > 0) {
       g.fillStyle(form.aura, 0.16 + formIndex * 0.025).fillCircle(this.px, this.py, aura + 17);
       g.lineStyle(2 + formIndex * 0.25, form.accent, 0.5).strokeCircle(this.px, this.py, aura + 8);
@@ -701,12 +701,12 @@ class VeilScene extends Phaser.Scene {
       }
       if (formIndex >= 5) {
         g.fillStyle(form.accent, 0.65).fillTriangle(this.px, this.py - 48, this.px - 25, this.py - 19, this.px + 25, this.py - 19);
-        g.lineStyle(2, 0xfff4cf, 0.85).strokeCircle(this.px, this.py, 43 + Math.sin(this.time / 110) * 3);
+        g.lineStyle(2, 0xfff4cf, 0.85).strokeCircle(this.px, this.py, 43 + Math.sin(this.elapsedMs / 110) * 3);
       }
     }
-    const bob = Math.round(Math.sin(this.time / 115) * (Math.hypot(this.move.x, this.move.y) > 0.08 ? 2 : 1));
-    const swingProgress = Math.max(0, Math.min(1, (this.time - this.attackAnimStartedAt) / Math.max(1, this.attackAnimUntil - this.attackAnimStartedAt)));
-    const swing = this.time < this.attackAnimUntil ? Math.sin(swingProgress * Math.PI) * 9 : 0;
+    const bob = Math.round(Math.sin(this.elapsedMs / 115) * (Math.hypot(this.move.x, this.move.y) > 0.08 ? 2 : 1));
+    const swingProgress = Math.max(0, Math.min(1, (this.elapsedMs - this.attackAnimStartedAt) / Math.max(1, this.attackAnimUntil - this.attackAnimStartedAt)));
+    const swing = this.elapsedMs < this.attackAnimUntil ? Math.sin(swingProgress * Math.PI) * 9 : 0;
     g.fillStyle(form.color).fillRect(this.px - 9 - formIndex, this.py - 12 + bob, 18 + formIndex * 2, 22 + formIndex * 2);
     g.fillStyle(form.accent).fillRect(this.px - 6, this.py - 17 - formIndex + bob, 12, 7);
     g.fillStyle(0x25203d).fillRect(this.px - 5, this.py - 7 + bob, 3, 3);
@@ -732,9 +732,9 @@ class VeilScene extends Phaser.Scene {
       g.fillRect(this.px + 7 + swing, this.py - 2 + bob, 12, 3);
     }
 
-    this.effects = this.effects.filter((effect) => effect.until > this.time);
+    this.effects = this.effects.filter((effect) => effect.until > this.elapsedMs);
     if (S.settings.effects) this.effects.forEach((effect) => {
-      const progress = 1 - (effect.until - this.time) / 700;
+      const progress = 1 - (effect.until - this.elapsedMs) / 700;
       if (effect.type === 'slash') {
         g.lineStyle(4, effect.color, Math.max(0, 1 - progress)).strokeCircle(effect.x, effect.y, effect.radius * progress + 8);
       } else if (effect.type === 'beam' || effect.type === 'chain') {
@@ -746,8 +746,8 @@ class VeilScene extends Phaser.Scene {
       }
     });
 
-    if (this.attackTrail && this.attackTrail.until > this.time) {
-      const remaining = (this.attackTrail.until - this.time) / (this.attackTrail.pattern === 'slam' ? 360 : this.attackTrail.pattern === 'sweep' ? 190 : 260);
+    if (this.attackTrail && this.attackTrail.until > this.elapsedMs) {
+      const remaining = (this.attackTrail.until - this.elapsedMs) / (this.attackTrail.pattern === 'slam' ? 360 : this.attackTrail.pattern === 'sweep' ? 190 : 260);
       const alpha = Math.max(0, Math.min(1, remaining));
       if (this.attackTrail.pattern === 'slam') {
         g.lineStyle(this.attackTrail.width * alpha, this.attackTrail.color, alpha * 0.78).strokeCircle(this.attackTrail.x2, this.attackTrail.y2, 26 + (1 - alpha) * 76);
@@ -761,9 +761,9 @@ class VeilScene extends Phaser.Scene {
       this.attackTrail = null;
     }
 
-    if (this.evolutionUntil > this.time && S.settings.effects) {
+    if (this.evolutionUntil > this.elapsedMs && S.settings.effects) {
       const duration = 4200;
-      const progress = Math.max(0, Math.min(1, (this.time - this.evolutionStartedAt) / duration));
+      const progress = Math.max(0, Math.min(1, (this.elapsedMs - this.evolutionStartedAt) / duration));
       const pulse = Math.sin(progress * Math.PI);
       const formNow = currentForm();
       const radius = 32 + progress * 154;
@@ -785,7 +785,7 @@ class VeilScene extends Phaser.Scene {
       g.lineStyle(2, 0xe6e0ff, 0.32).strokeCircle(this.joystick.x, this.joystick.y, 42);
       g.fillStyle(0xe6e0ff, 0.45).fillCircle(this.joystick.x + this.move.x * 27, this.joystick.y + this.move.y * 27, 14);
     }
-    if (this.flashUntil > this.time) {
+    if (this.flashUntil > this.elapsedMs) {
       g.fillStyle(0x17132b, 0.58).fillRoundedRect(w * 0.18, 72, w * 0.64, 34, 8);
       g.lineStyle(1, 0xe7ca83, 0.7).strokeRoundedRect(w * 0.18, 72, w * 0.64, 34, 8);
       g.fillStyle(0xffe4a5, 1).fillRect(w * 0.2, 87, 3, 3);
@@ -793,8 +793,8 @@ class VeilScene extends Phaser.Scene {
     }
   }
 
-  getMessage() { return this.flashUntil > this.time ? this.flashMessage : ''; }
-  getSkillCooldown(skillId: string) { return Math.max(0, (this.skillReady[skillId] ?? 0) - this.time); }
+  getMessage() { return this.flashUntil > this.elapsedMs ? this.flashMessage : ''; }
+  getSkillCooldown(skillId: string) { return Math.max(0, (this.skillReady[skillId] ?? 0) - this.elapsedMs); }
   getWaveBoss() { return this.foes.find((foe) => foe.boss); }
 }
 
@@ -816,7 +816,7 @@ const game = new Phaser.Game({
   render: { pixelArt: true, antialias: false, roundPixels: true },
   scene: [VeilScene],
 });
-const scene = game.scene.getScene('veil-arena') as VeilScene;
+const scene = game.scene.getScene('veil-arena') as unknown as VeilScene;
 
 function updateMetaHud() {
   const form = currentForm();
