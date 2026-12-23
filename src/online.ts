@@ -139,7 +139,6 @@ export async function saveOwnProfile(patch: { display_name: string; leaderboard_
     wave: existing?.wave ?? 1,
     selected_world: existing?.selected_world ?? 0,
     updated_at: new Date().toISOString(),
-    ...patch,
   }, { onConflict: 'user_id' })
     .select('user_id, display_name, leaderboard_visible, level, wave, selected_world, updated_at')
     .single();
