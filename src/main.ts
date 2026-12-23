@@ -133,7 +133,8 @@ class VeilScene extends Phaser.Scene {
   constructor() { super('veil-arena'); }
 
   preload() {
-    // Caminho relativo: funciona tanto no Vite (base ./) quanto no Capacitor.
+    // Spritesheet pixel art 4x4 com quadros de 32x40 pixels.
+    // O caminho relativo mantém o carregamento compatível com Vite e Capacitor.
     this.load.on('loaderror', (file: { key?: string; src?: string }) => {
       if (file.key === 'hero-base') {
         console.error('[Véu Ascendente] Não foi possível carregar o sprite do herói:', file.src);
@@ -141,7 +142,7 @@ class VeilScene extends Phaser.Scene {
     });
     this.load.spritesheet('hero-base', 'assets/sprites/player/hero-base.png', {
       frameWidth: 32,
-      frameHeight: 32,
+      frameHeight: 40,
     });
   }
 
@@ -170,11 +171,11 @@ class VeilScene extends Phaser.Scene {
         }
       });
       this.playerSprite = this.add.sprite(this.px, this.py + 3, 'hero-base', 0)
-        .setOrigin(0.5, 0.78)
-        .setScale(2.15)
+        .setOrigin(0.5, 0.85)
+        .setScale(2.25)
         .setDepth(10)
-        // O sprite original é muito escuro em fundos noturnos; ADD aumenta sua leitura sem alterar o PNG.
-        .setBlendMode(Phaser.BlendModes.ADD)
+        // Mantém as cores originais do novo sprite e garante a renderização visível.
+        .setBlendMode(Phaser.BlendModes.NORMAL)
         .setAlpha(1)
         .setVisible(true);
       this.playerSprite.play('hero-front');
