@@ -134,8 +134,8 @@ class VeilScene extends Phaser.Scene {
   preload() {
     // Sprite do herói: spritesheet 4x4, cada célula mede 48x48 pixels.
     this.load.spritesheet('hero-base', '/assets/sprites/player/hero-base.png', {
-      frameWidth: 48,
-      frameHeight: 48,
+      frameWidth: 32,
+      frameHeight: 32,
     });
   }
 
@@ -161,7 +161,7 @@ class VeilScene extends Phaser.Scene {
       });
       this.playerSprite = this.add.sprite(this.px, this.py + 6, 'hero-base', 0)
         .setOrigin(0.5, 0.72)
-        .setScale(1.12)
+        .setScale(1.65)
         .setDepth(10);
       this.playerSprite.play('hero-front');
     }

@@ -9,7 +9,7 @@ Integrar a arte original já existente ao jogo sem substituir nem quebrar a V1. 
 - **Arquivo:** `public/assets/sprites/player/hero-base.png`
 - **Formato:** PNG RGBA com transparência.
 - **Grade:** 4 colunas × 4 linhas.
-- **Frame:** 48 × 48 pixels.
+- **Frame:** 32 × 32 pixels.
 - **Total:** 16 frames.
 - **Origem:** arte original gerada para o projeto e adaptada para spritesheet.
 
@@ -26,7 +26,7 @@ O jogo usa `Phaser.Loader.spritesheet` e registra as animações `hero-front`, `
 
 ## Integração técnica
 
-- O asset é carregado em `VeilScene.preload()`.
+- O asset é carregado em `VeilScene.preload()` com frames 32×32 e ampliado por escala de pixel art no Phaser.
 - As animações são registradas em `VeilScene.create()`.
 - O estado de movimento escolhe a animação.
 - O dash ativa a sequência dedicada de impulso.
