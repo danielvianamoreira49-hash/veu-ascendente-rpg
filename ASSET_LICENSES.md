@@ -14,3 +14,9 @@ O resultado é uma estética pixel-inspired feita com formas geométricas; não 
 - TypeScript — licença Apache-2.0.
 
 Os avisos completos de cada dependência são disponibilizados pelos respectivos pacotes instalados e seus arquivos de licença.
+
+
+## V2 — spritesheet do protagonista
+
+- `public/assets/sprites/player/hero-base.png`: spritesheet original gerado especificamente para o projeto Véu Ascendente, derivado da arte de personagem criada nesta conversa e adaptado em grade 4×4 com células de 32×32 pixels. O arquivo mantém transparência e é carregado pelo Phaser.
+- A arte é uma base visual gerada por IA e ainda requer revisão manual de consistência quadro a quadro antes de uma distribuição final. Não foram adicionados sprites, fontes ou tilesets de terceiros nesta integração.

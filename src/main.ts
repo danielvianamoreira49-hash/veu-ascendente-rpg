@@ -99,6 +99,10 @@ function playTone(frequency: number, duration = 0.09) {
 
 class VeilScene extends Phaser.Scene {
   private graphics!: any;
+  private playerSprite?: Phaser.GameObjects.Sprite;
+  private playerOverlay?: Phaser.GameObjects.Graphics;
+  private currentHeroAnimation = 'hero-front';
+  private dashUntil = 0;
   private px = 0;
   private py = 0;
   private hp = 1;
@@ -127,8 +131,40 @@ class VeilScene extends Phaser.Scene {
 
   constructor() { super('veil-arena'); }
 
+  preload() {
+    // Sprite do herói: spritesheet 4x4, cada célula mede 32x32 pixels.
+    this.load.spritesheet('hero-base', '/assets/sprites/player/hero-base.png', {
+      frameWidth: 32,
+      frameHeight: 32,
+    });
+  }
+
   create() {
     this.graphics = this.add.graphics();
+    this.playerOverlay = this.add.graphics().setDepth(20);
+    if (this.textures.exists('hero-base')) {
+      const heroAnimations = [
+        { key: 'hero-front', start: 0, end: 3, frameRate: 5 },
+        { key: 'hero-side', start: 4, end: 7, frameRate: 10 },
+        { key: 'hero-dash', start: 8, end: 11, frameRate: 14 },
+        { key: 'hero-back', start: 12, end: 15, frameRate: 8 },
+      ];
+      heroAnimations.forEach((animation) => {
+        if (!this.anims.exists(animation.key)) {
+          this.anims.create({
+            key: animation.key,
+            frames: this.anims.generateFrameNumbers('hero-base', { start: animation.start, end: animation.end }),
+            frameRate: animation.frameRate,
+            repeat: -1,
+          });
+        }
+      });
+      this.playerSprite = this.add.sprite(this.px, this.py + 6, 'hero-base', 0)
+        .setOrigin(0.5, 0.72)
+        .setScale(1.65)
+        .setDepth(10);
+      this.playerSprite.play('hero-front');
+    }
     this.px = this.scale.width / 2;
     this.py = this.scale.height / 2;
     this.hp = this.stats().hp;
@@ -157,6 +193,46 @@ class VeilScene extends Phaser.Scene {
     const scale = Math.min(1, distance / 42);
     this.move = { x: dx / distance * scale, y: dy / distance * scale };
   }
+  private updateHeroAnimation(vx: number, vy: number) {
+    if (!this.playerSprite) return;
+    const moving = Math.hypot(vx, vy) > 0.08;
+    const dashing = this.elapsedMs < this.dashUntil;
+    let animation = 'hero-front';
+    let flipX = this.playerSprite.flipX;
+    if (dashing) {
+      animation = 'hero-dash';
+      if (Math.abs(vx) > Math.abs(vy)) flipX = vx < 0;
+    } else if (moving && Math.abs(vx) > Math.abs(vy)) {
+      animation = 'hero-side';
+      flipX = vx < 0;
+    } else if (moving && vy < 0) {
+      animation = 'hero-back';
+      flipX = false;
+    } else if (moving) {
+      animation = 'hero-front';
+      flipX = false;
+    } else if (this.currentHeroAnimation !== 'hero-dash') {
+      animation = this.currentHeroAnimation;
+    }
+    if (animation !== this.currentHeroAnimation) {
+      this.playerSprite.play(animation, true);
+      this.currentHeroAnimation = animation;
+    }
+    this.playerSprite.setFlipX(flipX);
+    this.playerSprite.setPosition(this.px, this.py + 6);
+    if (moving || dashing) {
+      this.playerSprite.anims.resume();
+    } else {
+      this.playerSprite.anims.pause();
+      const idleFrame: Record<string, number> = {
+        'hero-front': 0, 'hero-side': 4, 'hero-dash': 8, 'hero-back': 12,
+      };
+      this.playerSprite.setFrame(idleFrame[animation] ?? 0);
+    }
+    const flashing = this.elapsedMs < this.invulnerableUntil && Math.floor(this.elapsedMs / 90) % 2 === 0;
+    this.playerSprite.setAlpha(flashing ? 0.48 : 1);
+  }
+
   private makeDecor() {
     this.worldObjects = Array.from({ length: 28 }, (_, i) => ({
       x: Phaser.Math.Between(20, Math.max(21, this.scale.width - 20)),
@@ -269,6 +345,8 @@ class VeilScene extends Phaser.Scene {
       this.px = Phaser.Math.Clamp(this.px + dx / len * 125, 22, this.scale.width - 22);
       this.py = Phaser.Math.Clamp(this.py + dy / len * 125, 55, this.scale.height - 22);
       this.invulnerableUntil = this.elapsedMs + 500;
+      this.dashUntil = this.elapsedMs + 360;
+      if (Math.abs(dx) > Math.abs(dy)) this.playerSprite?.setFlipX(dx < 0);
       const pathTargets = this.foes.slice().filter((foe) => {
         const px = foe.x - startX;
         const py = foe.y - startY;
@@ -423,6 +501,7 @@ class VeilScene extends Phaser.Scene {
     const speed = 205 + S.level * 0.06;
     this.px = Phaser.Math.Clamp(this.px + vx * speed * dt, 22, this.scale.width - 22);
     this.py = Phaser.Math.Clamp(this.py + vy * speed * dt, 60, this.scale.height - 22);
+    this.updateHeroAnimation(vx, vy);
 
     const stats = this.stats();
     for (const foe of this.foes) {
@@ -557,6 +636,7 @@ class VeilScene extends Phaser.Scene {
 
   private drawArena() {
     const g = this.graphics;
+    this.playerOverlay?.clear();
     const w = this.scale.width;
     const h = this.scale.height;
     const world = getWorld();
@@ -707,29 +787,33 @@ class VeilScene extends Phaser.Scene {
     const bob = Math.round(Math.sin(this.elapsedMs / 115) * (Math.hypot(this.move.x, this.move.y) > 0.08 ? 2 : 1));
     const swingProgress = Math.max(0, Math.min(1, (this.elapsedMs - this.attackAnimStartedAt) / Math.max(1, this.attackAnimUntil - this.attackAnimStartedAt)));
     const swing = this.elapsedMs < this.attackAnimUntil ? Math.sin(swingProgress * Math.PI) * 9 : 0;
-    g.fillStyle(form.color).fillRect(this.px - 9 - formIndex, this.py - 12 + bob, 18 + formIndex * 2, 22 + formIndex * 2);
-    g.fillStyle(form.accent).fillRect(this.px - 6, this.py - 17 - formIndex + bob, 12, 7);
-    g.fillStyle(0x25203d).fillRect(this.px - 5, this.py - 7 + bob, 3, 3);
-    g.fillRect(this.px + 2, this.py - 7 + bob, 3, 3);
-    g.fillStyle(form.aura, 0.95).fillRect(this.px - 14, this.py + 8 + bob, 6, 6);
-    g.fillRect(this.px + 8, this.py + 8 + bob, 6, 6);
-    // Silhueta da arma equipada: cada família possui uma leitura visual própria.
-    g.fillStyle(weapon.color, 1);
+    if (!this.playerSprite) {
+      // Fallback procedural preservado para navegadores em que o asset não carregar.
+      g.fillStyle(form.color).fillRect(this.px - 9 - formIndex, this.py - 12 + bob, 18 + formIndex * 2, 22 + formIndex * 2);
+      g.fillStyle(form.accent).fillRect(this.px - 6, this.py - 17 - formIndex + bob, 12, 7);
+      g.fillStyle(0x25203d).fillRect(this.px - 5, this.py - 7 + bob, 3, 3);
+      g.fillRect(this.px + 2, this.py - 7 + bob, 3, 3);
+      g.fillStyle(form.aura, 0.95).fillRect(this.px - 14, this.py + 8 + bob, 6, 6);
+      g.fillRect(this.px + 8, this.py + 8 + bob, 6, 6);
+    }
+    // A arma fica numa camada superior ao sprite do herói.
+    const pg = this.playerOverlay ?? g;
+    pg.fillStyle(weapon.color, 1);
     if (weapon.id.includes('lanca') || weapon.id.includes('arpoa')) {
-      g.fillRect(this.px + 11 + swing, this.py - 23 + bob, 3, 43);
-      g.fillTriangle(this.px + 12 + swing, this.py - 31 + bob, this.px + 5 + swing, this.py - 19 + bob, this.px + 19 + swing, this.py - 19 + bob);
+      pg.fillRect(this.px + 11 + swing, this.py - 23 + bob, 3, 43);
+      pg.fillTriangle(this.px + 12 + swing, this.py - 31 + bob, this.px + 5 + swing, this.py - 19 + bob, this.px + 19 + swing, this.py - 19 + bob);
     } else if (weapon.id.includes('foice')) {
-      g.fillRect(this.px + 10 + swing, this.py - 18 + bob, 3, 38);
-      g.fillTriangle(this.px + 12 + swing, this.py - 18 + bob, this.px + 29 + swing, this.py - 29 + bob, this.px + 24 + swing, this.py - 9 + bob);
+      pg.fillRect(this.px + 10 + swing, this.py - 18 + bob, 3, 38);
+      pg.fillTriangle(this.px + 12 + swing, this.py - 18 + bob, this.px + 29 + swing, this.py - 29 + bob, this.px + 24 + swing, this.py - 9 + bob);
     } else if (weapon.id.includes('cajado')) {
-      g.fillRect(this.px + 12 + swing, this.py - 20 + bob, 3, 40);
-      g.fillRect(this.px + 9 + swing, this.py - 24 + bob, 9, 7);
+      pg.fillRect(this.px + 12 + swing, this.py - 20 + bob, 3, 40);
+      pg.fillRect(this.px + 9 + swing, this.py - 24 + bob, 9, 7);
     } else if (weapon.id.includes('laminas')) {
-      g.fillRect(this.px - 17 - swing, this.py - 16 + bob, 3, 23);
-      g.fillRect(this.px + 14 + swing, this.py - 16 + bob, 3, 23);
+      pg.fillRect(this.px - 17 - swing, this.py - 16 + bob, 3, 23);
+      pg.fillRect(this.px + 14 + swing, this.py - 16 + bob, 3, 23);
     } else {
-      g.fillRect(this.px + 11 + swing, this.py - 12 + bob, 4, 25);
-      g.fillRect(this.px + 7 + swing, this.py - 2 + bob, 12, 3);
+      pg.fillRect(this.px + 11 + swing, this.py - 12 + bob, 4, 25);
+      pg.fillRect(this.px + 7 + swing, this.py - 2 + bob, 12, 3);
     }
 
     this.effects = this.effects.filter((effect) => effect.until > this.elapsedMs);
