@@ -76,6 +76,7 @@ function addHistory(message: string) {
 }
 
 let activeMenu = 'none';
+let activeScene: VeilScene | null = null;
 let activeFilter: 'all' | Slot = 'all';
 let pendingRaid: SaveData['pendingRaid'] = S.pendingRaid;
 let pendingRecruit: { name: string; tier: Tier; color: number; bonus: string } | null = null;
@@ -147,6 +148,7 @@ class VeilScene extends Phaser.Scene {
   }
 
   create() {
+    activeScene = this;
     this.graphics = this.add.graphics();
     // A posição precisa existir antes de criar o sprite; caso contrário ele nasce no canto (0, 0).
     this.px = this.scale.width / 2;
@@ -645,7 +647,7 @@ class VeilScene extends Phaser.Scene {
       }
     }
     this.drawArena();
-    updateCombatHud(this.hp, stats.hp, this.foes);
+    updateCombatHud(this, this.hp, stats.hp, this.foes);
   }
 
   private drawArena() {
@@ -926,7 +928,8 @@ const game = new Phaser.Game({
   render: { pixelArt: true, antialias: false, roundPixels: true },
   scene: [VeilScene],
 });
-const scene = game.scene.getScene('veil-arena') as unknown as VeilScene;
+// O SceneManager do Phaser finaliza a inicialização de forma assíncrona.
+// A referência segura é preenchida dentro de VeilScene.create().
 
 function updateMetaHud() {
   const form = currentForm();
@@ -950,7 +953,7 @@ function updateMetaHud() {
     button.style.setProperty('--skill-color', skill ? `#${skill.color.toString(16).padStart(6, '0')}` : '#5c5673');
   });
 }
-function updateCombatHud(hp: number, maxHp: number, foes: Foe[]) {
+function updateCombatHud(scene: VeilScene, hp: number, maxHp: number, foes: Foe[]) {
   $('#combat-hp').textContent = `${Math.ceil(hp)} / ${formatNumber(maxHp)} HP`;
   $('#combat-hp-fill').style.width = `${Math.max(0, Math.min(100, hp / maxHp * 100))}%`;
   const boss = foes.find((foe) => foe.boss);
@@ -1177,7 +1180,7 @@ document.addEventListener('click', (event) => {
   const { action, id, kind, filter, index, key } = button.dataset;
   if (button.dataset.skillButton !== undefined || button.hasAttribute('data-skill-button')) {
     const skillId = button.dataset.skillId;
-    if (skillId) scene.castSkill(skillId);
+    if (skillId) activeScene?.castSkill(skillId);
     return;
   }
   if (!action) return;
@@ -1213,7 +1216,7 @@ document.addEventListener('click', (event) => {
     addCoins(-150); S.guild.guildXp += 65; S.guild.contribution += 100; persist(); renderGuilds();
   }
   else if (action === 'guild-leave') { S.guild = { id: null, contribution: 0, guildXp: 0 }; persist(); renderGuilds(); }
-  else if (action === 'raid-start' && id) { scene.startRaid(id); }
+  else if (action === 'raid-start' && id) { activeScene?.startRaid(id); }
   else if (action === 'raid-claim' && id) { addItem(id); addHistory(`Recompensa adicional da raid: ${byId(id)?.name ?? id}.`); pendingRaid = null; S.pendingRaid = null; persist(); closeMenu(); }
   else if (action === 'setting' && key) { const setting = key as keyof SaveData['settings']; S.settings[setting] = !S.settings[setting]; persist(); renderSettings(); }
   else if (action === 'save-export') {
