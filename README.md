@@ -8,8 +8,9 @@
 
 A versão beta Android foi compilada pelo GitHub Actions como APK de debug.
 
-- **[Baixar APK — v1.0.0-beta.1](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/releases/tag/v1.0.0-beta.1)**
-- [Ver execução que compilou o APK](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/actions/runs/51408118148)
+- **[Baixar APK — V2.0.0-alpha.1](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/releases/tag/v2.0.0-alpha.1)** (será publicado após a compilação deste commit)
+- [Histórico de compilações Android](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/actions)
+- [Release anterior da V1](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/releases/tag/v1.0.0-beta.1)
 
 O APK de debug destina-se a testes e instalação manual. Não é uma versão assinada para distribuição comercial na Play Store. Em alguns Androids, será necessário permitir a instalação pelo navegador/gerenciador de arquivos.
 
