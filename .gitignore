@@ -1,4 +1,4 @@
-# Node
+# Node / web builds
 node_modules/
 dist/
 *.log
@@ -18,6 +18,9 @@ android/key.properties
 .env.*
 !.env.example
 artifacts/
+playwright-report/
+test-results/
+coverage/
 
 # Editors and operating systems
 .DS_Store

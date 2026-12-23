@@ -40,9 +40,9 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .player-details { display: flex; gap: 12px; margin-top: 7px; color: #aaa3c2; font-size: 9px; }
 .player-details span:first-child { color: #a9e7c9; margin-right: auto; }
 .player-details b { color: #f6f0ff; }
-.combat-health { height: 5px; margin-top: 8px; position: relative; }
+.combat-health { height: 9px; margin-top: 8px; position: relative; }
 .combat-health i { background: linear-gradient(90deg, #c64f69, #ed9d9b); }
-.combat-health span { position: absolute; inset: -2px 0 auto; text-align: center; color: white; font-size: 7px; font-weight: 800; text-shadow: 0 1px 4px #000; }
+.combat-health span { position: absolute; inset: 0; display: grid; place-items: center; color: white; font-size: 7px; line-height: 1; font-weight: 800; text-shadow: 0 1px 4px #000; }
 .boss-hud { position: absolute; z-index: 3; top: 162px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 28px)); padding: 9px 12px; border: 1px solid rgba(243, 122, 139, .38); border-radius: 10px; background: rgba(33, 12, 27, .86); box-shadow: 0 5px 25px #08030a66; }
 .boss-title { display: flex; align-items: baseline; gap: 8px; }
 .boss-title span { color: #ff8995; font-size: 8px; font-weight: 900; letter-spacing: .14em; }
@@ -300,4 +300,45 @@ button:disabled { opacity: .38; cursor: not-allowed; }
   .guild-actions { grid-template-columns: 1fr; }
   .guild-actions .primary-button { grid-column: auto; }
   .portal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+
+/* Conta global, privacidade, ranking e sincronização */
+.account-hero { margin: 0 0 13px; padding: 16px; border: 1px solid rgba(139, 203, 213, .25); border-radius: 14px; background: radial-gradient(circle at 90% 5%, rgba(120, 111, 181, .25), transparent 52%), linear-gradient(135deg, rgba(50, 79, 92, .25), rgba(31, 25, 49, .9)); }
+.account-hero > span { color: #93d6d3; font-size: 8px; font-weight: 900; letter-spacing: .16em; }
+.account-hero h2 { margin: 7px 0; color: #f4e6c3; font-family: Georgia, serif; font-size: 20px; font-weight: 500; }
+.account-hero p { margin: 0; color: #c1b9ce; font-size: 10px; line-height: 1.65; }
+.account-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 10px 0 13px; }
+.account-mode-tabs .mission-tab { display: block; padding: 10px; }
+.account-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 11px; }
+.account-field label { color: #e2d7ef; font-size: 9px; font-weight: 800; letter-spacing: .04em; }
+.account-field input { width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid rgba(219, 207, 244, .2); border-radius: 9px; outline: none; background: rgba(10, 9, 18, .7); color: #f4efff; font: inherit; font-size: 12px; }
+.account-field input:focus { border-color: #8ed5d2; box-shadow: 0 0 0 2px rgba(142, 213, 210, .13); }
+.account-field input::placeholder { color: #777187; }
+.account-profile { display: flex; align-items: center; gap: 12px; margin: 0 0 13px; padding: 12px; border: 1px solid rgba(221, 204, 244, .15); border-radius: 11px; background: #ffffff06; }
+.account-profile > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.account-profile b { color: #f4e6c3; font-family: Georgia, serif; font-size: 15px; }
+.account-avatar { flex: 0 0 42px; width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid #b79ae0; border-radius: 12px 4px; background: linear-gradient(145deg, #4e466f, #252038); color: #f5dba0; font-size: 23px; }
+.private-email { color: #a9a1b9; font-size: 9px; overflow-wrap: anywhere; }
+.account-check-row { display: flex; align-items: flex-start; gap: 9px; margin: 10px 0 13px; padding: 11px; border: 1px solid rgba(143, 211, 185, .2); border-radius: 10px; background: rgba(80, 144, 117, .07); }
+.account-check-row input { flex: 0 0 18px; width: 18px; height: 18px; margin: 1px 0 0; accent-color: #78cdb4; }
+.account-check-row span { display: flex; flex-direction: column; gap: 4px; }
+.account-check-row b { color: #d8f0dd; font-size: 10px; }
+.account-check-row small { color: #aeb5b8; font-size: 8px; line-height: 1.5; }
+.account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.account-actions button { min-height: 38px; white-space: normal; line-height: 1.4; }
+.account-status { display: flex; flex-direction: column; gap: 5px; margin: 12px 0; padding: 11px; border: 1px solid rgba(130, 195, 175, .22); border-radius: 9px; background: rgba(67, 130, 111, .08); }
+.account-status b { color: #cfe9d8; font-size: 10px; }
+.account-status span, .account-status small { color: #b9c1be; font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.leaderboard-table { display: flex; flex-direction: column; gap: 6px; }
+.leaderboard-row { display: grid; grid-template-columns: 25px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 10px; border: 1px solid #ffffff12; border-radius: 9px; background: #ffffff06; }
+.leaderboard-row > b { color: #e5c982; font-family: Georgia, serif; font-size: 13px; }
+.leaderboard-row > span { min-width: 0; color: #eee5d1; font-size: 10px; font-weight: 800; overflow-wrap: anywhere; }
+.leaderboard-row > strong { color: #bca4e7; font-size: 9px; }
+.leaderboard-row > small { color: #aaa3b9; font-size: 8px; white-space: nowrap; }
+.account-status code { color: #cbb3ee; font-size: 9px; overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .account-actions { grid-template-columns: 1fr; }
+  .leaderboard-row { grid-template-columns: 22px minmax(0, 1fr) auto; }
+  .leaderboard-row > small { grid-column: 2 / -1; }
 }

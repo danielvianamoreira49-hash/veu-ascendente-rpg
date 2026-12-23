@@ -4,7 +4,13 @@ import {
   GUILD_LIST, ITEMS, MAX_LEVEL, RATES, SKILLS, WEAPONS, WORLDS,
   xpRequired, type BossDefinition, type Item, type Skill, type Slot, type Tier,
 } from './data';
-import { loadSave, saveGame, createFreshSave, exportSave, importSave, type SaveData } from './save';
+import { loadSave, saveGame, createFreshSave, exportSave, importSave, getSaveLastUpdated, type SaveData } from './save';
+import {
+  fetchCloudSave, fetchGlobalLeaderboard, fetchOwnProfile, getOnlineUser,
+  initializeOnline, isOnlineConfigured, saveOwnProfile, signInWithEmail,
+  signOutOnline, signUpWithEmail, uploadCloudSave,
+  type OnlineProfile,
+} from './online';
 import {
   DAILY_MISSIONS, WEEKLY_MISSIONS, GUILD_MISSIONS, WORLD_MISSIONS,
   STORY_CHAPTERS, MISSION_BY_ID, chapterIsComplete, chapterIsUnlocked,
@@ -27,6 +33,7 @@ const companionAura = () => Math.min(0.2, COMPANIONS.filter((companion) => (S.co
 const tierOrder: Record<Tier, number> = { C: 0, B: 1, A: 2, S: 3 };
 const tierClass = (tier: Tier) => `tier-${tier.toLowerCase()}`;
 const formatNumber = (value: number) => Math.floor(value).toLocaleString('pt-BR');
+const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 const getWorld = () => WORLDS[S.selectedWorld] ?? WORLDS[0];
 
 function getEquippedItems(): Item[] {
@@ -52,6 +59,7 @@ function totalStats() {
 function persist() {
   saveGame(S);
   updateMetaHud();
+  queueCloudSave();
 }
 function addItem(id: string, count = 1) {
   S.inventory[id] = (S.inventory[id] ?? 0) + count;
@@ -113,6 +121,14 @@ let pendingRaid: SaveData['pendingRaid'] = S.pendingRaid;
 let pendingRecruit: { name: string; tier: Tier; color: number; bonus: string } | null = null;
 let currentSkillSelection = 0;
 let activeMissionTab: MissionCategory = 'daily';
+let activeMenuView = 'none';
+let accountMode: 'signup' | 'signin' = 'signup';
+let onlineProfile: OnlineProfile | null = null;
+let onlineMessage = '';
+let cloudSyncActive = false;
+let cloudSaveAvailable = false;
+let cloudSaveTimer: number | undefined;
+let onlineBusy = false;
 let soundContext: AudioContext | null = null;
 function playTone(frequency: number, duration = 0.09) {
   if (!S.settings.sound) return;
@@ -139,6 +155,7 @@ class VeilScene extends Phaser.Scene {
   private dashUntil = 0;
   private px = 0;
   private py = 0;
+  private lastGameSize = { width: 0, height: 0 };
   private hp = 1;
   private foes: Foe[] = [];
   private effects: Fx[] = [];
@@ -185,6 +202,25 @@ class VeilScene extends Phaser.Scene {
     // A posição precisa existir antes de criar o sprite; caso contrário ele nasce no canto (0, 0).
     this.px = this.scale.width / 2;
     this.py = this.scale.height / 2;
+    this.lastGameSize = { width: this.scale.width, height: this.scale.height };
+    this.scale.on('resize', (gameSize: { width: number; height: number }) => {
+      const oldWidth = Math.max(1, this.lastGameSize.width);
+      const oldHeight = Math.max(1, this.lastGameSize.height);
+      const scaleX = gameSize.width / oldWidth;
+      const scaleY = gameSize.height / oldHeight;
+      this.px = Phaser.Math.Clamp(this.px * scaleX, 22, Math.max(22, gameSize.width - 22));
+      this.py = Phaser.Math.Clamp(this.py * scaleY, 60, Math.max(61, gameSize.height - 22));
+      this.foes.forEach((foe) => {
+        foe.x = Phaser.Math.Clamp(foe.x * scaleX, 18, Math.max(19, gameSize.width - 18));
+        foe.y = Phaser.Math.Clamp(foe.y * scaleY, 60, Math.max(61, gameSize.height - 18));
+        foe.targetX = Phaser.Math.Clamp(foe.targetX * scaleX, 18, Math.max(19, gameSize.width - 18));
+        foe.targetY = Phaser.Math.Clamp(foe.targetY * scaleY, 60, Math.max(61, gameSize.height - 18));
+      });
+      this.playerSprite?.setPosition(this.px, this.py + 3);
+      this.lastGameSize = { width: gameSize.width, height: gameSize.height };
+      this.makeDecor();
+      this.drawArena();
+    });
     this.playerGround = this.add.graphics().setDepth(8);
     this.playerOverlay = this.add.graphics().setDepth(20);
     if (this.textures.exists('hero-base')) {
@@ -934,12 +970,7 @@ class VeilScene extends Phaser.Scene {
       g.lineStyle(2, 0xe6e0ff, 0.32).strokeCircle(this.joystick.x, this.joystick.y, 42);
       g.fillStyle(0xe6e0ff, 0.45).fillCircle(this.joystick.x + this.move.x * 27, this.joystick.y + this.move.y * 27, 14);
     }
-    if (this.flashUntil > this.elapsedMs) {
-      g.fillStyle(0x17132b, 0.58).fillRoundedRect(w * 0.18, 72, w * 0.64, 34, 8);
-      g.lineStyle(1, 0xe7ca83, 0.7).strokeRoundedRect(w * 0.18, 72, w * 0.64, 34, 8);
-      g.fillStyle(0xffe4a5, 1).fillRect(w * 0.2, 87, 3, 3);
-      // Canvas text is intentionally omitted; the accessible DOM message is below.
-    }
+    // Mensagens são renderizadas no HUD HTML acessível; sem retângulo duplicado no canvas.
   }
 
   getMessage() { return this.flashUntil > this.elapsedMs ? this.flashMessage : ''; }
@@ -1016,6 +1047,7 @@ function updateCombatHud(scene: VeilScene, hp: number, maxHp: number, foes: Foe[
 
 function closeMenu() {
   activeMenu = 'none';
+  activeMenuView = 'none';
   $('#modal').hidden = true;
   $('#modal-content').innerHTML = '';
   document.body.classList.remove('menu-open');
@@ -1276,14 +1308,284 @@ function renderCompanions() {
   showMenu('Companheiros do Éter', 'Coleção, raridades e especialidades', content);
 }
 
+
+function cloudSyncKey() {
+  const user = getOnlineUser();
+  return user ? `veu-cloud-sync-v1:${user.id}` : null;
+}
+
+function queueCloudSave() {
+  if (!cloudSyncActive || !getOnlineUser() || !isOnlineConfigured) return;
+  if (cloudSaveTimer !== undefined) window.clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = window.setTimeout(async () => {
+    try {
+      await uploadCloudSave(exportSave(S), {
+        level: S.level,
+        wave: S.wave,
+        selectedWorld: S.selectedWorld,
+      });
+      cloudSaveAvailable = true;
+      onlineMessage = 'Progresso salvo na nuvem.';
+      if (activeMenuView === 'account') renderAccount();
+    } catch (error) {
+      onlineMessage = error instanceof Error ? error.message : 'Não foi possível sincronizar o progresso.';
+      if (activeMenuView === 'account') renderAccount();
+    }
+  }, 1400);
+}
+
+async function syncOnlineSession() {
+  const user = getOnlineUser();
+  if (!user) {
+    onlineProfile = null;
+    cloudSyncActive = false;
+    cloudSaveAvailable = false;
+    if (activeMenuView === 'account') renderAccount();
+    return;
+  }
+  try {
+    onlineProfile = await fetchOwnProfile();
+    const cloud = await fetchCloudSave();
+    cloudSaveAvailable = Boolean(cloud);
+    const key = cloudSyncKey();
+    const optedIn = key ? localStorage.getItem(key) === '1' : false;
+    if (!cloud) {
+      cloudSyncActive = optedIn;
+      if (cloudSyncActive) queueCloudSave();
+    } else if (optedIn) {
+      const cloudAt = Date.parse(cloud.updated_at);
+      const localAt = getSaveLastUpdated();
+      if (!localAt || (Number.isFinite(cloudAt) && cloudAt > localAt + 5000)) {
+        cloudSyncActive = false;
+        onlineMessage = 'Há um progresso mais recente na nuvem. Escolha restaurá-lo ou enviar este aparelho.';
+      } else {
+        cloudSyncActive = true;
+        queueCloudSave();
+      }
+    } else {
+      cloudSyncActive = false;
+      onlineMessage = 'Escolha qual progresso deseja manter antes de ativar a sincronização.';
+    }
+  } catch (error) {
+    onlineMessage = error instanceof Error ? error.message : 'Falha ao consultar a conta.';
+  }
+  if (activeMenuView === 'account') renderAccount();
+}
+
+async function activateCloudUpload() {
+  if (onlineBusy) return;
+  onlineBusy = true;
+  onlineMessage = 'Enviando o progresso deste aparelho...';
+  renderAccount();
+  try {
+    await uploadCloudSave(exportSave(S), {
+      level: S.level,
+      wave: S.wave,
+      selectedWorld: S.selectedWorld,
+    });
+    const key = cloudSyncKey();
+    if (key) localStorage.setItem(key, '1');
+    cloudSaveAvailable = true;
+    cloudSyncActive = true;
+    onlineMessage = 'Progresso deste aparelho enviado. Sincronização automática ativada.';
+  } catch (error) {
+    onlineMessage = error instanceof Error ? error.message : 'Não foi possível enviar o progresso.';
+  } finally {
+    onlineBusy = false;
+    renderAccount();
+  }
+}
+
+async function activateCloudDownload() {
+  if (onlineBusy) return;
+  onlineBusy = true;
+  onlineMessage = 'Lendo o progresso salvo na nuvem...';
+  renderAccount();
+  try {
+    const cloud = await fetchCloudSave();
+    if (!cloud) throw new Error('Não existe um progresso salvo na nuvem para esta conta.');
+    const imported = importSave(cloud.save_code);
+    Object.assign(S, imported);
+    saveGame(S);
+    const key = cloudSyncKey();
+    if (key) localStorage.setItem(key, '1');
+    cloudSaveAvailable = true;
+    cloudSyncActive = true;
+    onlineMessage = 'Progresso da nuvem restaurado neste aparelho.';
+    updateMetaHud();
+  } catch (error) {
+    onlineMessage = error instanceof Error ? error.message : 'Não foi possível restaurar o progresso.';
+  } finally {
+    onlineBusy = false;
+    renderAccount();
+  }
+}
+
+async function submitOnlineAccount() {
+  if (onlineBusy) return;
+  const email = $<HTMLInputElement>('#account-email').value.trim().toLowerCase();
+  const password = $<HTMLInputElement>('#account-password').value;
+  const displayName = document.querySelector<HTMLInputElement>('#account-display-name')?.value.trim() ?? '';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    onlineMessage = 'Informe um e-mail válido.';
+    renderAccount();
+    return;
+  }
+  if (password.length < 12) {
+    onlineMessage = 'Use uma senha com pelo menos 12 caracteres.';
+    renderAccount();
+    return;
+  }
+  if (accountMode === 'signup' && (displayName.length < 3 || displayName.length > 24)) {
+    onlineMessage = 'O nome de jogador deve ter entre 3 e 24 caracteres.';
+    renderAccount();
+    return;
+  }
+  onlineBusy = true;
+  onlineMessage = accountMode === 'signup' ? 'Criando a conta...' : 'Entrando...';
+  renderAccount();
+  try {
+    if (accountMode === 'signup') {
+      const result = await signUpWithEmail(email, password, displayName);
+      if (result.confirmationRequired) {
+        onlineMessage = 'Conta criada. Confirme o endereço de e-mail pelo link enviado e depois entre aqui.';
+      } else {
+        await syncOnlineSession();
+        onlineMessage = 'Conta criada e sessão iniciada.';
+      }
+    } else {
+      await signInWithEmail(email, password);
+      await syncOnlineSession();
+      onlineMessage = 'Login realizado.';
+    }
+  } catch (error) {
+    onlineMessage = error instanceof Error ? error.message : 'Não foi possível concluir a autenticação.';
+  } finally {
+    onlineBusy = false;
+    renderAccount();
+  }
+}
+
+async function logoutOnline() {
+  if (onlineBusy) return;
+  onlineBusy = true;
+  try {
+    await signOutOnline();
+    onlineProfile = null;
+    cloudSyncActive = false;
+    cloudSaveAvailable = false;
+    onlineMessage = 'Você saiu da conta. O progresso local permanece neste aparelho.';
+  } catch (error) {
+    onlineMessage = error instanceof Error ? error.message : 'Não foi possível sair da conta.';
+  } finally {
+    onlineBusy = false;
+    renderAccount();
+  }
+}
+
+async function saveOnlineProfileFromForm() {
+  if (onlineBusy) return;
+  const displayName = $<HTMLInputElement>('#account-display-name').value.trim();
+  const leaderboardVisible = $<HTMLInputElement>('#account-ranking-visible').checked;
+  if (displayName.length < 3 || displayName.length > 24) {
+    onlineMessage = 'O nome de jogador deve ter entre 3 e 24 caracteres.';
+    renderAccount();
+    return;
+  }
+  onlineBusy = true;
+  try {
+    onlineProfile = await saveOwnProfile({ display_name: displayName, leaderboard_visible: leaderboardVisible });
+    onlineMessage = 'Perfil atualizado. O ranking continua opcional.';
+  } catch (error) {
+    onlineMessage = error instanceof Error ? error.message : 'Não foi possível salvar o perfil.';
+  } finally {
+    onlineBusy = false;
+    renderAccount();
+  }
+}
+
+async function toggleOnlineRanking() {
+  await saveOnlineProfileFromForm();
+}
+
+function renderAccount() {
+  const user = getOnlineUser();
+  if (!isOnlineConfigured) {
+    showMenu('Conta global', 'Cadastro e sincronização ficam disponíveis após conectar o backend', `
+      <div class="account-hero"><span>✧ IDENTIDADE DO VIAJANTE</span><h2>Uma conta para seus mundos.</h2><p>O jogo permanece offline até a conexão segura ser configurada. Depois, você poderá criar conta, manter seu progresso em vários aparelhos e escolher aparecer no ranking.</p></div>
+      <div class="notice"><b>Backend ainda não conectado</b><span>Adicione <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> às variáveis de ambiente de build, usando as credenciais públicas de um projeto Supabase dedicado. Nunca use uma secret key ou service_role no app.</span></div>
+      <div class="account-status"><b>Seu progresso local continua funcionando.</b><span>Nenhuma conta foi criada e nenhum dado foi enviado pela internet.</span></div>
+    `);
+    return;
+  }
+  if (!user) {
+    const signup = accountMode === 'signup';
+    showMenu('Conta global', 'Use uma conta para levar seu progresso entre dispositivos', `
+      <div class="account-hero"><span>✧ IDENTIDADE DO VIAJANTE</span><h2>Seu mundo, em qualquer lugar.</h2><p>Cadastre-se com e-mail e senha. A confirmação é enviada pelo serviço de autenticação.</p></div>
+      <div class="account-mode-tabs">
+        <button class="mission-tab ${signup ? 'selected' : ''}" data-action="online-mode" data-id="signup">Criar conta</button>
+        <button class="mission-tab ${!signup ? 'selected' : ''}" data-action="online-mode" data-id="signin">Entrar</button>
+      </div>
+      <div class="account-field"><label for="account-email">E-mail</label><input id="account-email" type="email" autocomplete="email" maxlength="254" placeholder="voce@exemplo.com"></div>
+      ${signup ? `<div class="account-field"><label for="account-display-name">Nome de jogador</label><input id="account-display-name" type="text" autocomplete="nickname" minlength="3" maxlength="24" placeholder="Seu nome no jogo"></div>` : ''}
+      <div class="account-field"><label for="account-password">Senha</label><input id="account-password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="12" maxlength="128" placeholder="Mínimo de 12 caracteres"></div>
+      <button class="primary-button" data-action="account-submit" ${onlineBusy ? 'disabled' : ''}>${onlineBusy ? 'Aguarde...' : signup ? 'Criar conta e enviar confirmação' : 'Entrar na conta'}</button>
+      <p class="muted-copy">Seu e-mail é privado. O nome de jogador é exibido publicamente somente se você ativar o ranking.</p>
+      ${onlineMessage ? `<div class="notice account-status"><span>${escapeHtml(onlineMessage)}</span></div>` : ''}
+    `);
+    return;
+  }
+  const defaultName = typeof user.user_metadata?.display_name === 'string' ? user.user_metadata.display_name : '';
+  const displayName = onlineProfile?.display_name ?? defaultName;
+  const ranking = onlineProfile?.leaderboard_visible ?? false;
+  const syncStatus = cloudSyncActive ? 'Sincronização automática ativa.' :
+    cloudSaveAvailable ? 'Existe um save na nuvem; escolha qual progresso manter.' :
+    'Ainda não existe um save na nuvem para esta conta.';
+  showMenu('Conta global', 'Perfil, privacidade e progresso entre dispositivos', `
+    <div class="account-profile">
+      <span class="account-avatar">✧</span>
+      <div><b>${escapeHtml(displayName || 'Viajante')}</b><small class="private-email">E-mail privado: ${escapeHtml(user.email ?? 'não disponível')}</small></div>
+    </div>
+    <div class="account-field"><label for="account-display-name">Nome de jogador</label><input id="account-display-name" type="text" minlength="3" maxlength="24" value="${escapeHtml(displayName)}"></div>
+    <label class="account-check-row"><input id="account-ranking-visible" type="checkbox" ${ranking ? 'checked' : ''}> <span><b>Participar do ranking global</b><small>Desativado por padrão. O ranking mostra apenas seu nome de jogador, nível, onda e mundo; nunca seu e-mail.</small></span></label>
+    <button class="primary-button" data-action="account-profile-save" ${onlineBusy ? 'disabled' : ''}>Salvar perfil e privacidade</button>
+    <div class="account-status"><b>Progresso na nuvem</b><span>${syncStatus}</span>${onlineMessage ? `<small>${escapeHtml(onlineMessage)}</small>` : ''}</div>
+    <div class="account-actions">
+      <button class="mini-button" data-action="cloud-upload" ${onlineBusy ? 'disabled' : ''}>Enviar progresso deste aparelho</button>
+      <button class="mini-button ghost" data-action="cloud-download" ${onlineBusy || !cloudSaveAvailable ? 'disabled' : ''}>Restaurar progresso da nuvem</button>
+    </div>
+    <p class="muted-copy">Se houver saves diferentes, escolha qual manter antes de ativar a sincronização. Ao sair, o save local permanece neste aparelho.</p>
+    <button class="mini-button ghost" data-action="account-signout" ${onlineBusy ? 'disabled' : ''}>Sair da conta</button>
+  `);
+}
+
+async function renderLeaderboard() {
+  if (!isOnlineConfigured) {
+    showMenu('Ranking global', 'Classificação casual e participação opcional', '<div class="empty-state">O ranking ainda não está conectado. A participação será opcional; nenhum perfil será listado antes da configuração.</div>');
+    return;
+  }
+  showMenu('Ranking global', 'Os jogadores aparecem somente se ativarem a opção no próprio perfil', '<div class="empty-state">Carregando ranking...</div>');
+  try {
+    const rows = await fetchGlobalLeaderboard();
+    const body = rows.length ? rows.map((row, index) => `
+      <div class="leaderboard-row"><b>${index + 1}</b><span>${escapeHtml(row.display_name)}</span><strong>NV ${row.level}</strong><small>Onda ${row.wave}</small></div>
+    `).join('') : '<div class="empty-state">Ainda não há jogadores no ranking público. A participação é opcional.</div>';
+    if (activeMenuView === 'leaderboard') showMenu('Ranking global', 'Nomes e progressos de quem optou por participar', `<div class="leaderboard-table">${body}</div><p class="muted-copy">Classificação casual baseada no progresso reportado pelo cliente; não é um ranking competitivo com anti-cheat.</p><button class="mini-button ghost" data-action="leaderboard-refresh">Atualizar</button>`);
+  } catch (error) {
+    showMenu('Ranking global', 'Não foi possível carregar a classificação', `<div class="notice"><span>${escapeHtml(error instanceof Error ? error.message : 'Erro de conexão.')}</span></div><button class="mini-button" data-action="leaderboard-refresh">Tentar novamente</button>`);
+  }
+}
+
 function renderMore() {
   const links = [
     { id: 'inv', icon: '⚒', name: 'Inventário', copy: 'Coleção e equipamentos' },
     { id: 'skill', icon: 'ϟ', name: 'Habilidades', copy: 'Trilhas Chama, Tempestade e Astral' },
     { id: 'companions', icon: '✧', name: 'Companheiros', copy: 'Coleção, raridades e especialidades' },
-    { id: 'friends', icon: '♧', name: 'Companheiros', copy: 'Personagens NPC e bônus de XP' },
+    { id: 'friends', icon: '♧', name: 'Amigos NPC', copy: 'Personagens locais e bônus de XP' },
     { id: 'raid', icon: '◆', name: 'Raids solo', copy: 'Chefes e desafios individuais' },
     { id: 'journal', icon: '▤', name: 'Crônicas', copy: 'Histórico e conquistas' },
+    { id: 'account', icon: '◎', name: 'Conta global', copy: 'Cadastro, perfil e sincronização' },
+    { id: 'leaderboard', icon: '♜', name: 'Ranking global', copy: 'Participação pública opcional' },
     { id: 'settings', icon: '⚙', name: 'Ajustes', copy: 'Preferências e salvamento' },
   ];
   showMenu('Mais sistemas', 'Acesse os demais recursos da jornada', `<div class="portal-grid">${links.map((entry) => `<button class="portal-link" data-action="menu" data-id="${entry.id}"><span>${entry.icon}</span><b>${entry.name}</b><small>${entry.copy}</small><strong>Abrir →</strong></button>`).join('')}</div>`);
@@ -1295,6 +1597,7 @@ function renderWorlds() {
 }
 
 function openMenu(view: string) {
+  activeMenuView = view;
   activeFilter = 'all';
   if (view === 'inv') renderInventory();
   else if (view === 'skill') renderSkills();
@@ -1304,6 +1607,8 @@ function openMenu(view: string) {
   else if (view === 'guild') renderGuilds();
   else if (view === 'missions') renderMissions(activeMissionTab);
   else if (view === 'more') renderMore();
+  else if (view === 'account') renderAccount();
+  else if (view === 'leaderboard') void renderLeaderboard();
   else if (view === 'raid') renderRaids();
   else if (view === 'raid-result') renderRaidResult();
   else if (view === 'profile') renderProfile();
@@ -1367,6 +1672,13 @@ document.addEventListener('click', (event) => {
   if (!action) return;
   if (action === 'menu-close') closeMenu();
   else if (action === 'menu') { if (tab) activeMissionTab = tab as MissionCategory; openMenu(id ?? 'profile'); }
+  else if (action === 'online-mode' && id) { accountMode = id as 'signup' | 'signin'; onlineMessage = ''; renderAccount(); }
+  else if (action === 'account-submit') { void submitOnlineAccount(); }
+  else if (action === 'account-signout') { void logoutOnline(); }
+  else if (action === 'account-profile-save') { void saveOnlineProfileFromForm(); }
+  else if (action === 'cloud-upload') { void activateCloudUpload(); }
+  else if (action === 'cloud-download') { void activateCloudDownload(); }
+  else if (action === 'leaderboard-refresh') { void renderLeaderboard(); }
   else if (action === 'equip' && id) { equipItem(id); renderInventory(); }
   else if (action === 'upgrade-item' && id) {
     const item = byId(id);
@@ -1441,6 +1753,12 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('beforeunload', persist);
 
 // Primeira entrada, sem depender de rede ou conta externa.
+if (isOnlineConfigured) {
+  window.addEventListener('veu-online-auth-change', () => { void syncOnlineSession(); });
+  void initializeOnline().then(() => syncOnlineSession()).catch((error) => {
+    onlineMessage = error instanceof Error ? error.message : 'Não foi possível iniciar a sessão online.';
+  });
+}
 refreshMissionPeriods(S.missions);
 recordQuestEvent('waves', S.wave, S.selectedWorld);
 updateMetaHud();

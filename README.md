@@ -1,6 +1,6 @@
 # Véu Ascendente — Crônicas do Éter
 
-**RPG mobile 2D offline · V2 alpha · Phaser 3 + TypeScript + Vite + Capacitor 7**
+**RPG mobile 2D offline-first · V2 alpha · Phaser 3 + TypeScript + Vite 8 + Capacitor 8**
 
 [![Android APK](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/actions/workflows/android-build.yml/badge.svg)](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/actions/workflows/android-build.yml)
 
@@ -34,13 +34,21 @@ O APK de debug destina-se a testes e instalação manual. Não é uma versão as
 - Quadro de expedições com missões diárias, semanais, de guilda e de cada mundo.
 - Quatro capítulos narrativos com objetivos encadeados e recompensas próprias.
 
+### Contas globais e serviços online (fundação)
+- Cadastro e login por e-mail/senha via Supabase Auth, com confirmação de e-mail.
+- Perfil de jogador com nome de exibição; e-mail permanece privado.
+- Save privado na nuvem por conta, com escolha explícita entre restaurar ou enviar quando existem progressos diferentes.
+- Ranking global opt-in; o jogador começa fora da lista pública.
+- A configuração requer projeto Supabase próprio e variáveis VITE_SUPABASE_URL/VITE_SUPABASE_PUBLISHABLE_KEY. O jogo permanece offline enquanto não forem configuradas.
+- O ranking inicial é casual: o combate ainda é calculado no cliente e não possui anti-cheat competitivo.
+
 ### Sistemas sociais e progressão de guilda offline
 - Amizades NPC locais: +5% XP por amizade, limitado a dez (+50%).
 - Guildas com salão evolutivo (níveis 1–5), prestígio, contribuição diária limitada e três pesquisas permanentes.
 - Pesquisas da guilda: Biblioteca Astral (XP), Muralha dos Guardiões (vida/defesa) e Oficina do Éter (ataque).
 - Quadro de missões semanais de guilda, com tarefas de combate e contribuição.
 - Raids individuais offline, com progresso de missão.
-- NPCs são simulados e identificados. Não há jogadores reais, chat, multiplayer online ou sincronização entre dispositivos nesta versão.
+- NPCs são simulados e identificados. Não há chat, multiplayer em tempo real ou guildas online nesta versão. A sincronização de save entre dispositivos ficará disponível após configurar o backend Supabase.
 
 ### Persistência e mobile
 - Salvamento automático local, migração de saves v4 para v5 e importação/exportação de progresso.
@@ -51,7 +59,7 @@ O APK de debug destina-se a testes e instalação manual. Não é uma versão as
 
 ## Executar no navegador
 
-Requisitos: Node.js 22+, npm 10+.
+Requisitos: Node.js 22.12+, npm 10+.
 
 ```bash
 npm ci
@@ -67,7 +75,7 @@ npm run preview
 
 ## Compilar APK Android localmente
 
-Requisitos adicionais: JDK 21 e Android SDK.
+Requisitos adicionais: JDK 21, Android SDK 36 e Gradle 8.14.3 (o wrapper local já está configurado). O Android Gradle Plugin usa a linha 8.13.
 
 ```bash
 npm ci
@@ -95,12 +103,34 @@ Para versões posteriores, envie uma tag `v*`; o workflow cria a Release e anexa
 - [x] Instalação de dependências no GitHub Actions.
 - [x] TypeScript e Vite build.
 - [x] Sincronização do Capacitor.
-- [x] Compilação Android debug.
-- [x] APK anexado à Release beta.
+- [x] Auditoria npm sem vulnerabilidades.
+- [x] Seis testes Playwright em viewports 360×800, 390×844 e 1280×800.
+- [x] TypeScript e Vite build.
+- [x] Sincronização Capacitor 8.
+- [x] Compilação Android debug em CI.
+- [ ] Backend Supabase dedicado criado, configurado e validado com cadastro real.
+- [ ] Teste de confirmação de e-mail e deep link em aparelho Android físico.
 - [ ] Teste de instalação e execução em aparelho Android físico.
 - [ ] Teste de desempenho em diferentes aparelhos.
 
 A compilação concluída confirma que o projeto gera um APK; ela não substitui o teste em dispositivo físico.
+
+## Testes visuais e segurança de dependências
+
+- Playwright executa cenários mobile (390×844 e 360×800) e desktop; guarda screenshots, trace e relatório HTML.
+- GitHub Actions instala Chromium, executa 6 cenários Playwright em mobile/desktop, `npm audit --audit-level=high`, build web e APK Android.
+- As imagens e o relatório HTML ficam no artefato `veu-ascendente-visual-tests` de cada execução.
+- A auditoria registrada em 23/12/2026 encontrou 0 vulnerabilidades (0 high e 0 critical).
+- A geração de evidências fica disponível como artefato da execução do workflow.
+
+Consulte `supabase/README.md` para configurar autenticação e sincronização, e `supabase/schema.sql` para as tabelas com RLS.
+
+
+## Estado online e lançamento global
+
+A interface de conta, autenticação, save na nuvem e ranking opcional está implementada, mas **não está ativa em produção** até que um projeto Supabase próprio seja criado, o schema RLS seja aplicado e as variáveis de ambiente sejam configuradas. O jogo continua funcionando offline até isso acontecer.
+
+O ranking deste alpha é casual: a progressão é calculada no cliente e não existe anti-cheat competitivo. Não há multiplayer em tempo real, chat, guildas globais ou sincronização de atividades de grupo nesta versão. Consulte `supabase/README.md` antes de ativar os serviços online.
 
 ## Licenças
 
