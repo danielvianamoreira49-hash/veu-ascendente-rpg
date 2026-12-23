@@ -1,0 +1,142 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Import source and build Android APK
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Bootstrap complete source tree
+        shell: bash
+        env:
+          SOURCE_ARCHIVE_URL: https://d2ol7oe51mr4n9.cloudfront.net/user_3Nmk7dRfk1xCQosijnm8VZIeG1x/e34eb891-7b6f-452d-aaeb-59033449c079.zip
+          SOURCE_ARCHIVE_SHA256: 38a1d794333860add78693fd667e13292195839c61bddb7702b10911f3c498e3
+        run: |
+          set -euo pipefail
+          if [[ ! -f package.json ]]; then
+            echo "Importing the complete V1 source archive..."
+            curl --fail --location --retry 3 --retry-delay 2 "$SOURCE_ARCHIVE_URL" -o /tmp/veu-ascendente-source.zip
+            echo "$SOURCE_ARCHIVE_SHA256  /tmp/veu-ascendente-source.zip" | sha256sum --check -
+            mkdir -p /tmp/veu-ascendente-source
+            unzip -q /tmp/veu-ascendente-source.zip -d /tmp/veu-ascendente-source
+            test -f /tmp/veu-ascendente-source/package.json
+            rsync -a --exclude='.git/' --exclude='.github/' --exclude='README.md' /tmp/veu-ascendente-source/ ./
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: import complete Véu Ascendente V1 source"
+              git push origin HEAD:main
+            fi
+          else
+            echo "Source tree already present; using repository files."
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check and build game
+        run: npm run build
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew app:assembleDebug --no-daemon
+
+      - name: Stage APK
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            VERSION="$GITHUB_REF_NAME"
+          else
+            VERSION="preview-${GITHUB_SHA::7}"
+          fi
+          APK_NAME="Veu-Ascendente-${VERSION}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/${APK_NAME}"
+          test -s "$GITHUB_WORKSPACE/${APK_NAME}"
+          echo "name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: veu-ascendente-android-${{ github.ref_name }}
+          path: Veu-Ascendente-*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish preview Release from main
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="v1.0.0-beta.1"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.apk.outputs.name }}" --clobber
+          else
+            gh release create "$TAG" "${{ steps.apk.outputs.name }}" \
+              --title "Véu Ascendente V1 — Beta 1 (Android)" \
+              --notes "Build Android de validação gerado pelo GitHub Actions. Esta é uma versão beta/debug; valide em dispositivos antes de considerar a V1 estável."
+          fi
+
+      - name: Publish Release for version tags
+        if: startsWith(github.ref, 'refs/tags/v') && github.ref != 'refs/tags/v1.0.0-beta.1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${{ steps.apk.outputs.name }}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${{ steps.apk.outputs.name }}" \
+              --title "$GITHUB_REF_NAME — Android APK" \
+              --notes "APK compilado automaticamente pelo GitHub Actions."
+          fi
+
+      - name: Build summary
+        if: always()
+        shell: bash
+        run: |
+          echo "## Véu Ascendente — Android" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Source commit: $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Ref: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f android/app/build/outputs/apk/debug/app-debug.apk ]]; then
+            echo "- APK: compilado (debug)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- APK: não gerado; consulte os logs" >> "$GITHUB_STEP_SUMMARY"
+          fi
