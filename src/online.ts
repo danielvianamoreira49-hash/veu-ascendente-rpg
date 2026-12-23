@@ -1,9 +1,10 @@
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { createClient, type User } from '@supabase/supabase-js';
+import { SUPABASE_PROJECT_URL, SUPABASE_PUBLISHABLE_KEY } from './online-config';
 
-const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
-const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
+const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim() || SUPABASE_PROJECT_URL;
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() || SUPABASE_PUBLISHABLE_KEY;
 
 export const isOnlineConfigured = Boolean(projectUrl && publishableKey);
 export const supabase = isOnlineConfigured
