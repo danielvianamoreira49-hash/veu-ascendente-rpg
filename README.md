@@ -49,7 +49,7 @@ O APK de debug destina-se a testes e instalação manual. Não é uma versão as
 - Pesquisas da guilda: Biblioteca Astral (XP), Muralha dos Guardiões (vida/defesa) e Oficina do Éter (ataque).
 - Quadro de missões semanais de guilda, com tarefas de combate e contribuição.
 - Raids individuais offline, com progresso de missão.
-- NPCs são simulados e identificados. Não há chat, multiplayer em tempo real ou guildas online nesta versão. A sincronização de save entre dispositivos ficará disponível após configurar o backend Supabase.
+- NPCs são simulados e identificados. Não há chat, multiplayer em tempo real ou guildas online nesta versão. A sincronização privada de saves entre dispositivos já está conectada ao backend; cadastro público ainda depende de SMTP e da autorização do callback de login.
 
 ### Persistência e mobile
 - Salvamento automático local, migração de saves v4 para v5 e importação/exportação de progresso.
@@ -109,7 +109,7 @@ Para versões posteriores, envie uma tag `v*`; o workflow cria a Release e anexa
 - [x] TypeScript e Vite build.
 - [x] Sincronização Capacitor 8.
 - [x] Compilação Android debug em CI.
-- [x] Projeto Supabase dedicado criado e migration com RLS aplicada.
+- [x] Projeto Supabase dedicado criado e migrations com RLS aplicadas (incluindo revogação de acesso anônimo aos saves).
 - [x] Cliente conectado ao projeto e URL/chave pública configuradas.
 - [ ] SMTP próprio e allowlist de redirect configurados para abertura global.
 - [ ] Cadastro com e-mail real, confirmação e deep link em aparelho Android físico.
