@@ -1,26 +1,12 @@
-# Node
 node_modules/
 dist/
-*.log
-npm-debug.log*
-
-# Android / Gradle
-.gradle/
 android/.gradle/
-android/local.properties
-android/**/build/
-android/key.properties
-*.keystore
-*.jks
-
-# Local secrets and generated files
+android/app/build/
 .env
 .env.*
 !.env.example
-artifacts/
-
-# Editors and operating systems
+playwright-report/
+test-results/
+coverage/
 .DS_Store
 Thumbs.db
-.idea/
-.vscode/
