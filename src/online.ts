@@ -129,12 +129,10 @@ export async function fetchOwnProfile(): Promise<OnlineProfile | null> {
 export async function saveOwnProfile(patch: { display_name: string; leaderboard_visible: boolean }): Promise<OnlineProfile> {
   const user = signedInUser();
   const existing = await fetchOwnProfile();
-  const fallbackName = typeof user.user_metadata?.display_name === 'string'
-    ? user.user_metadata.display_name : `Viajante-${user.id.slice(0, 4)}`;
   const { data, error } = await client().from('player_profiles').upsert({
     user_id: user.id,
-    display_name: existing?.display_name ?? patch.display_name ?? fallbackName,
-    leaderboard_visible: existing?.leaderboard_visible ?? patch.leaderboard_visible,
+    display_name: patch.display_name,
+    leaderboard_visible: patch.leaderboard_visible,
     level: existing?.level ?? 1,
     wave: existing?.wave ?? 1,
     selected_world: existing?.selected_world ?? 0,
