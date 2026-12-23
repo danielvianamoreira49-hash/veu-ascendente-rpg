@@ -100,6 +100,7 @@ function playTone(frequency: number, duration = 0.09) {
 class VeilScene extends Phaser.Scene {
   private graphics!: any;
   private playerSprite?: Phaser.GameObjects.Sprite;
+  private playerGround?: Phaser.GameObjects.Graphics;
   private playerOverlay?: Phaser.GameObjects.Graphics;
   private currentHeroAnimation = 'hero-front';
   private dashUntil = 0;
@@ -132,8 +133,13 @@ class VeilScene extends Phaser.Scene {
   constructor() { super('veil-arena'); }
 
   preload() {
-    // Sprite do herói: spritesheet 4x4, cada célula mede 32x32 pixels.
-    this.load.spritesheet('hero-base', '/assets/sprites/player/hero-base.png', {
+    // Caminho relativo: funciona tanto no Vite (base ./) quanto no Capacitor.
+    this.load.on('loaderror', (file: { key?: string; src?: string }) => {
+      if (file.key === 'hero-base') {
+        console.error('[Véu Ascendente] Não foi possível carregar o sprite do herói:', file.src);
+      }
+    });
+    this.load.spritesheet('hero-base', 'assets/sprites/player/hero-base.png', {
       frameWidth: 32,
       frameHeight: 32,
     });
@@ -141,6 +147,10 @@ class VeilScene extends Phaser.Scene {
 
   create() {
     this.graphics = this.add.graphics();
+    // A posição precisa existir antes de criar o sprite; caso contrário ele nasce no canto (0, 0).
+    this.px = this.scale.width / 2;
+    this.py = this.scale.height / 2;
+    this.playerGround = this.add.graphics().setDepth(8);
     this.playerOverlay = this.add.graphics().setDepth(20);
     if (this.textures.exists('hero-base')) {
       const heroAnimations = [
@@ -159,14 +169,17 @@ class VeilScene extends Phaser.Scene {
           });
         }
       });
-      this.playerSprite = this.add.sprite(this.px, this.py + 6, 'hero-base', 0)
-        .setOrigin(0.5, 0.72)
-        .setScale(1.65)
-        .setDepth(10);
+      this.playerSprite = this.add.sprite(this.px, this.py + 3, 'hero-base', 0)
+        .setOrigin(0.5, 0.78)
+        .setScale(2.15)
+        .setDepth(10)
+        // O sprite original é muito escuro em fundos noturnos; ADD aumenta sua leitura sem alterar o PNG.
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(1)
+        .setVisible(true);
       this.playerSprite.play('hero-front');
+      this.updateHeroAnimation(0, 0);
     }
-    this.px = this.scale.width / 2;
-    this.py = this.scale.height / 2;
     this.hp = this.stats().hp;
     this.keys = this.input.keyboard?.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,SHIFT') as Record<string, { isDown: boolean }> | undefined;
     this.input.on('pointerdown', (pointer: { x: number; y: number }) => {
@@ -219,7 +232,7 @@ class VeilScene extends Phaser.Scene {
       this.currentHeroAnimation = animation;
     }
     this.playerSprite.setFlipX(flipX);
-    this.playerSprite.setPosition(this.px, this.py + 6);
+    this.playerSprite.setVisible(true).setPosition(this.px, this.py + 3);
     if (moving || dashing) {
       this.playerSprite.anims.resume();
     } else {
@@ -642,6 +655,18 @@ class VeilScene extends Phaser.Scene {
     const world = getWorld();
     g.clear();
     g.fillStyle(world.ground, 1).fillRect(0, 0, w, h);
+
+    // Sombra, halo e aro de contraste deixam o herói identificável mesmo em cenários escuros.
+    const ground = this.playerGround;
+    if (ground) {
+      const form = currentForm();
+      const pulse = Math.sin(this.elapsedMs / 180) * 2;
+      ground.clear();
+      ground.fillStyle(0x080612, 0.72).fillEllipse(this.px, this.py + 22, 34, 12);
+      ground.fillStyle(form.aura, 0.20).fillCircle(this.px, this.py + 2, 25 + pulse);
+      ground.lineStyle(2, form.accent, 0.95).strokeCircle(this.px, this.py + 2, 20 + pulse * 0.45);
+      ground.fillStyle(0xffe7a8, 0.95).fillRect(this.px - 2, this.py + 19, 4, 4);
+    }
     g.fillStyle(world.tile, 0.34);
     for (let y = 26; y < h; y += 34) for (let x = 0; x < w; x += 34) {
       const v = ((x / 34 + y / 34 + S.selectedWorld) % 3);
