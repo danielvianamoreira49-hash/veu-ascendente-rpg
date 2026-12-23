@@ -40,9 +40,9 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .player-details { display: flex; gap: 12px; margin-top: 7px; color: #aaa3c2; font-size: 9px; }
 .player-details span:first-child { color: #a9e7c9; margin-right: auto; }
 .player-details b { color: #f6f0ff; }
-.combat-health { height: 5px; margin-top: 8px; position: relative; }
+.combat-health { height: 9px; margin-top: 8px; position: relative; }
 .combat-health i { background: linear-gradient(90deg, #c64f69, #ed9d9b); }
-.combat-health span { position: absolute; inset: -2px 0 auto; text-align: center; color: white; font-size: 7px; font-weight: 800; text-shadow: 0 1px 4px #000; }
+.combat-health span { position: absolute; inset: 0; display: grid; place-items: center; color: white; font-size: 7px; line-height: 1; font-weight: 800; text-shadow: 0 1px 4px #000; }
 .boss-hud { position: absolute; z-index: 3; top: 162px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 28px)); padding: 9px 12px; border: 1px solid rgba(243, 122, 139, .38); border-radius: 10px; background: rgba(33, 12, 27, .86); box-shadow: 0 5px 25px #08030a66; }
 .boss-title { display: flex; align-items: baseline; gap: 8px; }
 .boss-title span { color: #ff8995; font-size: 8px; font-weight: 900; letter-spacing: .14em; }

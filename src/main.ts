@@ -970,12 +970,7 @@ class VeilScene extends Phaser.Scene {
       g.lineStyle(2, 0xe6e0ff, 0.32).strokeCircle(this.joystick.x, this.joystick.y, 42);
       g.fillStyle(0xe6e0ff, 0.45).fillCircle(this.joystick.x + this.move.x * 27, this.joystick.y + this.move.y * 27, 14);
     }
-    if (this.flashUntil > this.elapsedMs) {
-      g.fillStyle(0x17132b, 0.58).fillRoundedRect(w * 0.18, 72, w * 0.64, 34, 8);
-      g.lineStyle(1, 0xe7ca83, 0.7).strokeRoundedRect(w * 0.18, 72, w * 0.64, 34, 8);
-      g.fillStyle(0xffe4a5, 1).fillRect(w * 0.2, 87, 3, 3);
-      // Canvas text is intentionally omitted; the accessible DOM message is below.
-    }
+    // Mensagens são renderizadas no HUD HTML acessível; sem retângulo duplicado no canvas.
   }
 
   getMessage() { return this.flashUntil > this.elapsedMs ? this.flashMessage : ''; }
