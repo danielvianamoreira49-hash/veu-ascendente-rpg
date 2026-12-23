@@ -1,6 +1,6 @@
 # Véu Ascendente — Crônicas do Éter
 
-**RPG mobile 2D offline · V2 alpha · Phaser 3 + TypeScript + Vite + Capacitor 7**
+**RPG mobile 2D offline-first · V2 alpha · Phaser 3 + TypeScript + Vite 8 + Capacitor 8**
 
 [![Android APK](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/actions/workflows/android-build.yml/badge.svg)](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/actions/workflows/android-build.yml)
 
@@ -59,7 +59,7 @@ O APK de debug destina-se a testes e instalação manual. Não é uma versão as
 
 ## Executar no navegador
 
-Requisitos: Node.js 22+, npm 10+.
+Requisitos: Node.js 22.12+, npm 10+.
 
 ```bash
 npm ci
@@ -75,7 +75,7 @@ npm run preview
 
 ## Compilar APK Android localmente
 
-Requisitos adicionais: JDK 21 e Android SDK.
+Requisitos adicionais: JDK 21, Android SDK 36 e Gradle 8.14.3 (o wrapper local já está configurado). O Android Gradle Plugin usa a linha 8.13.
 
 ```bash
 npm ci
@@ -103,8 +103,13 @@ Para versões posteriores, envie uma tag `v*`; o workflow cria a Release e anexa
 - [x] Instalação de dependências no GitHub Actions.
 - [x] TypeScript e Vite build.
 - [x] Sincronização do Capacitor.
-- [x] Compilação Android debug.
-- [x] APK anexado à Release beta.
+- [x] Auditoria npm sem vulnerabilidades.
+- [x] Seis testes Playwright em viewports 360×800, 390×844 e 1280×800.
+- [x] TypeScript e Vite build.
+- [x] Sincronização Capacitor 8.
+- [x] Compilação Android debug em CI.
+- [ ] Backend Supabase dedicado criado, configurado e validado com cadastro real.
+- [ ] Teste de confirmação de e-mail e deep link em aparelho Android físico.
 - [ ] Teste de instalação e execução em aparelho Android físico.
 - [ ] Teste de desempenho em diferentes aparelhos.
 
@@ -113,10 +118,19 @@ A compilação concluída confirma que o projeto gera um APK; ela não substitui
 ## Testes visuais e segurança de dependências
 
 - Playwright executa cenários mobile (390×844 e 360×800) e desktop; guarda screenshots, trace e relatório HTML.
-- GitHub Actions instala Chromium, executa testes visuais, `npm audit --audit-level=high`, build web e APK Android.
+- GitHub Actions instala Chromium, executa 6 cenários Playwright em mobile/desktop, `npm audit --audit-level=high`, build web e APK Android.
+- As imagens e o relatório HTML ficam no artefato `veu-ascendente-visual-tests` de cada execução.
+- A auditoria registrada em 23/12/2026 encontrou 0 vulnerabilidades (0 high e 0 critical).
 - A geração de evidências fica disponível como artefato da execução do workflow.
 
 Consulte `supabase/README.md` para configurar autenticação e sincronização, e `supabase/schema.sql` para as tabelas com RLS.
+
+
+## Estado online e lançamento global
+
+A interface de conta, autenticação, save na nuvem e ranking opcional está implementada, mas **não está ativa em produção** até que um projeto Supabase próprio seja criado, o schema RLS seja aplicado e as variáveis de ambiente sejam configuradas. O jogo continua funcionando offline até isso acontecer.
+
+O ranking deste alpha é casual: a progressão é calculada no cliente e não existe anti-cheat competitivo. Não há multiplayer em tempo real, chat, guildas globais ou sincronização de atividades de grupo nesta versão. Consulte `supabase/README.md` antes de ativar os serviços online.
 
 ## Licenças
 
