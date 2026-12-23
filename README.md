@@ -1,11 +1,101 @@
 # Véu Ascendente — Crônicas do Éter
 
-> **Status do repositório:** repositório remoto criado e README publicado. O código-fonte completo e os recursos Android ainda não foram enviados para esta branch. Não há APK publicado nesta Release.
+**RPG mobile 2D offline · V1 beta · Phaser 3 + TypeScript + Vite + Capacitor 7**
 
-O pacote completo preparado localmente está disponível nesta conversa como `veu-ascendente-rpg-repository.zip`. Esta página não deve ser tratada como uma versão clonável ou compilável até que a pasta `src/`, os arquivos de configuração, `android/` e o workflow sejam enviados.
+[![Android APK](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/actions/workflows/android-build.yml/badge.svg)](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/actions/workflows/android-build.yml)
 
-## Próxima etapa
-Enviar o conteúdo integral do projeto, incluindo arquivos binários Android, e então executar o GitHub Actions para gerar e verificar o APK.
+## Download Android
 
-## Aviso de validação
-Nenhum APK foi compilado ou testado a partir deste repositório remoto ainda.
+A versão beta Android foi compilada pelo GitHub Actions como APK de debug.
+
+- **[Baixar APK — v1.0.0-beta.1](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/releases/tag/v1.0.0-beta.1)**
+- [Ver execução que compilou o APK](https://github.com/danielvianamoreira49-hash/veu-ascendente-rpg/actions/runs/51408118148)
+
+O APK de debug destina-se a testes e instalação manual. Não é uma versão assinada para distribuição comercial na Play Store. Em alguns Androids, será necessário permitir a instalação pelo navegador/gerenciador de arquivos.
+
+## Funcionalidades presentes no código
+
+### Jogabilidade e progressão
+- Arena top-down com joystick virtual para toque e WASD/setas no desktop.
+- Ataque automático por alcance, dano, crítico, recargas e estilos de ataque próprios para famílias de armas.
+- Progressão por ondas, elites em ondas múltiplas de cinco e chefes especiais em ondas múltiplas de dez.
+- Cinco chefes com padrões e telegráficos de ataque e fases.
+- Progressão de nível 1 a 300.
+- Seis formas: Inicial; Despertar do Éter (60); Ascensão Celestial (120); Soberano Astral (180); Avatar do Eclipse (240); Forma Transcendente (300).
+- Quatro biomas com ambientação, paletas e famílias visuais de criaturas diferentes.
+
+### Habilidades, equipamentos e coleção
+- 15 habilidades em três caminhos: Chama, Tempestade e Astral.
+- Oito slots de equipamento.
+- Tiers C, B, A e S e aprimoramento de itens.
+- Armas especiais e relíquias associadas a chefes e raids.
+- Recrutamento com moedas conquistadas jogando, chances exibidas e garantia; sem compras com dinheiro real.
+- Companheiros com bônus passivos.
+
+### Sistemas sociais offline
+- Amizades NPC locais: +5% XP por amizade, limitado a dez (+50%).
+- Guildas locais com integrantes NPC, contribuição e progressão.
+- Raids individuais offline.
+- NPCs são simulados. Não há jogadores reais, chat, multiplayer online ou sincronização entre dispositivos nesta versão.
+
+### Persistência e mobile
+- Salvamento automático local, migração de saves e importação/exportação de progresso.
+- Interface responsiva, opções de som e efeitos.
+- Assets visuais desenhados proceduralmente em Phaser Graphics. A direção é pixel-inspired; ainda não é um conjunto de spritesheets artesanais quadro a quadro.
+
+## Executar no navegador
+
+Requisitos: Node.js 22+, npm 10+.
+
+```bash
+npm ci
+npm run dev
+```
+
+Build web:
+
+```bash
+npm run build
+npm run preview
+```
+
+## Compilar APK Android localmente
+
+Requisitos adicionais: JDK 21 e Android SDK.
+
+```bash
+npm ci
+npm run android:debug
+```
+
+O comando compila a versão web, sincroniza o Capacitor e gera um APK debug em `android/app/build/outputs/apk/debug/app-debug.apk`. O script também copia o arquivo para `artifacts/`.
+
+## GitHub Actions
+
+O workflow `.github/workflows/android-build.yml`:
+1. importa a árvore de código completa no primeiro build, se necessário;
+2. instala dependências;
+3. executa TypeScript e Vite;
+4. sincroniza Capacitor;
+5. compila o APK debug;
+6. publica o APK como artefato da execução;
+7. publica/atualiza a Release beta ao executar na branch `main`.
+
+Para versões posteriores, envie uma tag `v*`; o workflow cria a Release e anexa o APK.
+
+## Estado de validação
+
+- [x] Código-fonte importado para a branch `main`.
+- [x] Instalação de dependências no GitHub Actions.
+- [x] TypeScript e Vite build.
+- [x] Sincronização do Capacitor.
+- [x] Compilação Android debug.
+- [x] APK anexado à Release beta.
+- [ ] Teste de instalação e execução em aparelho Android físico.
+- [ ] Teste de desempenho em diferentes aparelhos.
+
+A compilação concluída confirma que o projeto gera um APK; ela não substitui o teste em dispositivo físico.
+
+## Licenças
+
+Consulte `ASSET_LICENSES.md`.
