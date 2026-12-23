@@ -1531,6 +1531,7 @@ function renderAccount() {
       <div class="account-field"><label for="account-password">Senha</label><input id="account-password" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="12" maxlength="128" placeholder="Mínimo de 12 caracteres"></div>
       <button class="primary-button" data-action="account-submit" ${onlineBusy ? 'disabled' : ''}>${onlineBusy ? 'Aguarde...' : signup ? 'Criar conta e enviar confirmação' : 'Entrar na conta'}</button>
       <p class="muted-copy">Seu e-mail é privado. O nome de jogador é exibido publicamente somente se você ativar o ranking.</p>
+      <div class="notice"><b>Confirmação de e-mail</b><span>O envio padrão do Supabase é limitado a testes. Para abrir cadastros a todos os jogadores, o projeto precisa de um serviço SMTP próprio.</span></div>
       ${onlineMessage ? `<div class="notice account-status"><span>${escapeHtml(onlineMessage)}</span></div>` : ''}
     `);
     return;
