@@ -1340,7 +1340,7 @@ async function syncOnlineSession() {
     } else if (optedIn) {
       const cloudAt = Date.parse(cloud.updated_at);
       const localAt = getSaveLastUpdated();
-      if (Number.isFinite(cloudAt) && localAt > 0 && cloudAt > localAt + 5000) {
+      if (!localAt || (Number.isFinite(cloudAt) && cloudAt > localAt + 5000)) {
         cloudSyncActive = false;
         onlineMessage = 'Há um progresso mais recente na nuvem. Escolha restaurá-lo ou enviar este aparelho.';
       } else {

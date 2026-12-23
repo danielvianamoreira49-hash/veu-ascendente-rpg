@@ -23,7 +23,8 @@ create table if not exists public.player_saves (
 
 alter table public.player_profiles enable row level security;
 alter table public.player_saves enable row level security;
-grant select on public.player_profiles to anon;
+revoke all on public.player_profiles from anon;
+grant select (display_name, level, wave, selected_world, updated_at) on public.player_profiles to anon;
 grant select, insert, update on public.player_profiles to authenticated;
 grant select, insert, update, delete on public.player_saves to authenticated;
 
