@@ -1266,11 +1266,21 @@ function claimStoryChapter(id: string) {
   renderMissions('story');
 }
 
+function renderCompanions() {
+  const owned = COMPANIONS.filter((entry) => (S.companions[entry.id] ?? 0) > 0);
+  const list = COMPANIONS.map((entry) => {
+    const count = S.companions[entry.id] ?? 0;
+    return `<div class="friend-row"><span class="avatar-dot" style="--avatar:#${entry.color.toString(16).padStart(6, '0')}"></span><div class="item-info"><div class="item-title"><b>${entry.name}</b><span class="tier ${tierClass(entry.tier)}">${entry.tier}</span></div><small>${entry.description}</small><small>Especialidade: ${entry.bonus}</small></div><strong>${count > 0 ? `×${count}` : 'Não encontrado'}</strong></div>`;
+  }).join('');
+  const content = `<div class="social-bonus"><strong>${owned.length}/${COMPANIONS.length}</strong><span>Companheiros descobertos</span><small>Bônus passivo atual de atributos: +${Math.round(companionAura() * 100)}%</small></div>${card('Arquivo de companheiros', 'Conheça os aliados que podem ser encontrados ao longo da jornada.', list)}<div class="notice"><b>Coleção e progressão</b><span>Companheiros únicos concedem bônus passivos. Duplicatas aumentam a quantidade registrada, sem acumular o bônus do mesmo aliado.</span></div>`;
+  showMenu('Companheiros do Éter', 'Coleção, raridades e especialidades', content);
+}
+
 function renderMore() {
   const links = [
     { id: 'inv', icon: '⚒', name: 'Inventário', copy: 'Coleção e equipamentos' },
     { id: 'skill', icon: 'ϟ', name: 'Habilidades', copy: 'Trilhas Chama, Tempestade e Astral' },
-    { id: 'gacha', icon: '◇', name: 'Salão do Éter', copy: 'Companheiros e coleção' },
+    { id: 'companions', icon: '✧', name: 'Companheiros', copy: 'Coleção, raridades e especialidades' },
     { id: 'friends', icon: '♧', name: 'Companheiros', copy: 'Personagens NPC e bônus de XP' },
     { id: 'raid', icon: '◆', name: 'Raids solo', copy: 'Chefes e desafios individuais' },
     { id: 'journal', icon: '▤', name: 'Crônicas', copy: 'Histórico e conquistas' },
@@ -1290,6 +1300,7 @@ function openMenu(view: string) {
   else if (view === 'skill') renderSkills();
   else if (view === 'gacha') renderRecruitment();
   else if (view === 'friends') renderFriends();
+  else if (view === 'companions') renderCompanions();
   else if (view === 'guild') renderGuilds();
   else if (view === 'missions') renderMissions(activeMissionTab);
   else if (view === 'more') renderMore();
