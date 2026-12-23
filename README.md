@@ -99,3 +99,10 @@ A compilação concluída confirma que o projeto gera um APK; ela não substitui
 ## Licenças
 
 Consulte `ASSET_LICENSES.md`.
+
+
+## V2 — integração artística inicial
+
+A branch `v2/artwork-integration` integra o primeiro spritesheet original do protagonista em `public/assets/sprites/player/hero-base.png`. O sheet usa grade 4×4, com frames de 48×48 pixels, carregado pelo Phaser; o movimento alterna entre animações frontal, lateral, impulso e costas. A arma equipada é desenhada numa camada visual acima do personagem. O desenho procedural da V1 continua como fallback.
+
+Esta é uma primeira etapa artística, não a conclusão visual da V2: as formas evoluídas, inimigos e chefes ainda precisam de spritesheets dedicados; efeitos e cenários também aguardam arte final. Consulte `V2_ART_INTEGRATION.md` para o mapa dos frames e a lista de próximos assets.
