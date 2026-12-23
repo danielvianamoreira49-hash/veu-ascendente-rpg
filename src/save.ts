@@ -38,6 +38,7 @@ export interface SaveData {
 }
 
 const KEY = 'veu-ascendente-save-v5';
+const UPDATED_AT_KEY = 'veu-ascendente-save-updated-at-v1';
 const LEGACY_KEYS = ['veu-ascendente-save-v4', 'veu-ascendente-save-v3', 'veu-save-v2', 'veu-save-v1'];
 const DEFAULT_EQUIPPED: Record<Slot, string | null> = {
   weapon: 'adaga', head: null, chest: null, hands: null, feet: null, ring: null, amulet: null, seal: null,
@@ -170,9 +171,19 @@ export function loadSave(): SaveData {
   }
 }
 
+export function getSaveLastUpdated(): number {
+  try {
+    const value = Number(localStorage.getItem(UPDATED_AT_KEY) ?? 0);
+    return Number.isFinite(value) ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function saveGame(save: SaveData): void {
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...save, version: 5 }));
+    localStorage.setItem(UPDATED_AT_KEY, String(Date.now()));
   } catch (error) {
     console.warn('Não foi possível salvar o progresso local.', error);
   }
